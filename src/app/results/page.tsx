@@ -6,18 +6,30 @@ import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { Icon } from "@/components/icons";
 import { parseDemoAnswers, questionPools, quizCourses, type QuizCourseId } from "@/lib/demo-quiz";
+import { useUserProgress } from "@/lib/use-user-progress";
 
 function ResultsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const progress = useUserProgress();
   const requestedCourse = searchParams.get("course");
   const initialCourse: QuizCourseId = quizCourses.some((course) => course.id === requestedCourse) ? requestedCourse as QuizCourseId : "system";
   const [courseId, setCourseId] = useState<QuizCourseId>(initialCourse);
   const [savedResults, setSavedResults] = useState<Partial<Record<QuizCourseId, number[]>>>({});
   const [historyLoaded, setHistoryLoaded] = useState(false);
   useEffect(() => {
+    if (progress.status === "loading") {
+      setSavedResults({});
+      setHistoryLoaded(false);
+      return;
+    }
+    if (progress.status !== "member" || !progress.userId) {
+      setSavedResults({});
+      setHistoryLoaded(true);
+      return;
+    }
     try {
-      const parsed: unknown = JSON.parse(window.localStorage.getItem("mindloom-review-results-v1") ?? "{}");
+      const parsed: unknown = JSON.parse(window.localStorage.getItem(`mindloom-review-results-v2-${progress.userId}`) ?? "{}");
       if (parsed && typeof parsed === "object") {
         const value = parsed as Record<string, { answers?: unknown }>;
         const results: Partial<Record<QuizCourseId, number[]>> = {};
@@ -32,7 +44,7 @@ function ResultsContent() {
       }
     } catch { setSavedResults({}); }
     setHistoryLoaded(true);
-  }, []);
+  }, [progress.status, progress.userId]);
   function changeCourse(nextCourse: QuizCourseId) {
     setCourseId(nextCourse);
     router.replace(`/results?course=${nextCourse}`);

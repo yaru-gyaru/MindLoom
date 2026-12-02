@@ -18,6 +18,7 @@ type UserRow = {
 };
 
 type ActivityRow = {
+  user_id: string;
   assignment_id: string;
   submissions: number;
   completed: number;
@@ -37,12 +38,12 @@ async function AdminDashboard() {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const [usersResult, progressResult, userCountResult, joinedTodayResult, answersResult, completedResult] = await Promise.all([
-    supabase.from("users").select("id, display_name, surname, email, role, created_at").order("created_at", { ascending: false }).limit(20),
-    supabase.from("user_progress").select("user_id, assignment_id, completed_at, updated_at").order("updated_at", { ascending: false }).limit(5000),
+    supabase.from("users").select("id, display_name, surname, email, role, created_at").order("created_at", { ascending: false }).limit(5000),
+    supabase.from("user_progress").select("user_id, assignment_id, answer, completed_at, updated_at").order("updated_at", { ascending: false }).limit(5000),
     supabase.from("users").select("id", { count: "exact", head: true }),
     supabase.from("users").select("id", { count: "exact", head: true }).gte("created_at", today.toISOString()),
-    supabase.from("user_progress").select("assignment_id", { count: "exact", head: true }),
-    supabase.from("user_progress").select("assignment_id", { count: "exact", head: true }).not("completed_at", "is", null),
+    supabase.from("user_progress").select("assignment_id", { count: "exact", head: true }).neq("answer", ""),
+    supabase.from("user_progress").select("assignment_id", { count: "exact", head: true }).not("completed_at", "is", null).neq("answer", ""),
   ]);
   const queryError = usersResult.error ?? progressResult.error ?? userCountResult.error ?? joinedTodayResult.error ?? answersResult.error ?? completedResult.error;
   if (queryError) throw new Error(`Supabase admin query failed: ${queryError.message}`);
@@ -51,18 +52,22 @@ async function AdminDashboard() {
   const userProgress = new Map<string, { saved_answers: number; completed_answers: number }>();
   const activity = new Map<string, ActivityRow>();
   for (const row of progressRows) {
+    if (!row.answer?.trim()) continue;
     const stats = userProgress.get(row.user_id) ?? { saved_answers: 0, completed_answers: 0 };
     stats.saved_answers += 1;
     if (row.completed_at) stats.completed_answers += 1;
     userProgress.set(row.user_id, stats);
 
-    const assignment = activity.get(row.assignment_id) ?? { assignment_id: row.assignment_id, submissions: 0, completed: 0, last_activity: row.updated_at };
+    const activityId = `${row.user_id}:${row.assignment_id}`;
+    const assignment = activity.get(activityId) ?? { user_id: row.user_id, assignment_id: row.assignment_id, submissions: 0, completed: 0, last_activity: row.updated_at };
     assignment.submissions += 1;
     if (row.completed_at) assignment.completed += 1;
     if (row.updated_at > assignment.last_activity) assignment.last_activity = row.updated_at;
-    activity.set(row.assignment_id, assignment);
+    activity.set(activityId, assignment);
   }
-  const users: UserRow[] = (usersResult.data ?? []).map((account) => ({
+  const accountRows = usersResult.data ?? [];
+  const accountById = new Map(accountRows.map((account) => [account.id, account]));
+  const users: UserRow[] = accountRows.slice(0, 20).map((account) => ({
     ...account,
     role: account.role as "user" | "admin",
     saved_answers: userProgress.get(account.id)?.saved_answers ?? 0,
@@ -89,7 +94,9 @@ async function AdminDashboard() {
     { key: "completed_answers", label: "Завершено" },
   ];
   const tableActivities = activities.map((item) => ({
-    id: item.assignment_id,
+    id: `${item.user_id}:${item.assignment_id}`,
+    user_name: accountById.get(item.user_id)?.display_name ?? "Аккаунт не найден",
+    email: accountById.get(item.user_id)?.email ?? "",
     assignment_id: item.assignment_id,
     submissions: item.submissions,
     completed: item.completed,
@@ -97,6 +104,8 @@ async function AdminDashboard() {
     last_activity_sort: item.last_activity,
   }));
   const activityColumns: SortableColumn[] = [
+    { key: "user_name", label: "Пользователь", style: "strong" },
+    { key: "email", label: "Почта", style: "muted" },
     { key: "assignment_id", label: "Задание", style: "strong" },
     { key: "submissions", label: "Ответов", style: "muted" },
     { key: "completed", label: "Завершено", style: "muted" },
@@ -130,7 +139,8 @@ async function AdminDashboard() {
 
       <section className="mt-6 overflow-hidden rounded-2xl border border-[#344360] bg-[#10182c] shadow-[4px_4px_0_#030611]">
         <div className="border-b border-[#344360] p-5 sm:px-6"><h2 className="text-xl font-semibold text-[#edf4ff]">Практическая активность</h2><p className="mt-1 text-sm text-[#a7b7d0]">Сводка по сохранённым ответам из таблицы user_progress.</p></div>
-        {tableActivities.length ? <SortableTable rows={tableActivities} columns={activityColumns} rowKey="id" minWidth="min-w-[620px]" /> : <p className="p-6 text-sm text-[#a7b7d0]">Сохранённых ответов пока нет.</p>}
+        <p className="px-5 pt-4 text-sm text-[#a7b7d0]">Администратор видит общую активность аккаунтов; в каждой строке указаны владелец ответа и его почта.</p>
+        {tableActivities.length ? <SortableTable rows={tableActivities} columns={activityColumns} rowKey="id" minWidth="min-w-[820px]" /> : <p className="p-6 text-sm text-[#a7b7d0]">Сохранённых ответов пока нет.</p>}
       </section>
     </div>
   );

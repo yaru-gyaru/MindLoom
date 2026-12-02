@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 
 type RunResponse = { output?: string; stage?: "compile" | "run"; exitCode?: number | null; timedOut?: boolean; tooMuchOutput?: boolean; error?: string };
 
-export function JavaCodeCell({ courseId, topicNumber, starterCode, cellId }: { courseId: string; topicNumber: number; starterCode: string; cellId?: string }) {
-  const storageKey = "mindloom-java-cell-" + encodeURIComponent(courseId) + "-" + (cellId ?? topicNumber);
+export function JavaCodeCell({ courseId, topicNumber, starterCode, cellId, storageScope }: { courseId: string; topicNumber: number; starterCode: string; cellId?: string; storageScope: string | null }) {
+  const storageKey = storageScope && storageScope !== "unavailable"
+    ? `mindloom-java-cell-v2-${storageScope}-${encodeURIComponent(courseId)}-${cellId ?? topicNumber}`
+    : null;
   const inputId = `java-code-input-${encodeURIComponent(courseId)}-${cellId ?? topicNumber}`;
   const titleId = `${inputId}-title`;
   const [code, setCode] = useState(starterCode);
@@ -14,12 +16,21 @@ export function JavaCodeCell({ courseId, topicNumber, starterCode, cellId }: { c
   const [result, setResult] = useState<RunResponse | null>(null);
 
   useEffect(() => {
-    try { setCode(window.localStorage.getItem(storageKey) ?? starterCode); } catch { setCode(starterCode); }
+    if (!storageScope) {
+      setLoaded(false);
+      return;
+    }
+    if (storageScope === "unavailable") {
+      setCode(starterCode);
+      setLoaded(true);
+      return;
+    }
+    try { setCode(window.localStorage.getItem(storageKey!) ?? starterCode); } catch { setCode(starterCode); }
     setLoaded(true);
-  }, [starterCode, storageKey]);
+  }, [starterCode, storageKey, storageScope]);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !storageKey) return;
     try { window.localStorage.setItem(storageKey, code); } catch { /* Saving a draft is optional. */ }
   }, [code, loaded, storageKey]);
 

@@ -42,14 +42,14 @@ export function CourseCatalog() {
       </div>
       <p className="mt-3 text-xs text-slate-500">Найдено курсов: {filtered.length}</p>
     </section>
-    {grouped.length ? <div className="mt-7 space-y-8">{grouped.map(([type, items]) => <section key={type} aria-labelledby={"category-" + type}><div className="mb-4 flex items-end justify-between gap-3 border-b border-[#344360] pb-3"><div><h2 id={"category-" + type} className="text-xl font-bold text-[#eef2ff]">{type}</h2><p className="mt-1 text-sm text-slate-500">{items.length} {items.length === 1 ? "курс" : items.length < 5 ? "курса" : "курсов"}</p></div></div><div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{items.map((course) => <CourseCard key={course.id} course={course} showSave />)}</div></section>)}</div> : <div className="mt-7 rounded-2xl border border-dashed border-[#344360] bg-[#10182c] p-8 text-center"><p className="font-bold text-[#eef2ff]">Курсы не найдены</p><p className="mt-2 text-sm text-slate-400">Измените запрос или выберите другой тип курса.</p></div>}
+    {grouped.length ? <div className="mt-7 space-y-8">{grouped.map(([type, items]) => <section key={type} aria-labelledby={"category-" + type}><div className="mb-4 flex items-end justify-between gap-3 border-b border-[#344360] pb-3"><div><h2 id={"category-" + type} className="text-xl font-bold text-[#eef2ff]">{type}</h2><p className="mt-1 text-sm text-slate-500">{items.length} {items.length === 1 ? "курс" : items.length < 5 ? "курса" : "курсов"}</p></div></div><div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{items.map((course) => <CourseCard key={course.id} course={course} showSave savedScope={progress.userId ?? "guest"} canSave={progress.status === "member"} />)}</div></section>)}</div> : <div className="mt-7 rounded-2xl border border-dashed border-[#344360] bg-[#10182c] p-8 text-center"><p className="font-bold text-[#eef2ff]">Курсы не найдены</p><p className="mt-2 text-sm text-slate-400">Измените запрос или выберите другой тип курса.</p></div>}
   </div>;
 }
 
 export function MyCourseLibrary() {
   const catalog = useCourseCatalog();
   const progress = useUserProgress();
-  const savedIds = useSavedCourseIds();
+  const savedIds = useSavedCourseIds(progress.userId ?? (progress.status === "guest" ? "guest" : "unresolved"));
   if (progress.status === "loading") return <div className="rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#a7b7d0]">Загружаем курсы и твой прогресс…</div>;
   if (progress.status === "error") return <div role="alert" className="rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#a7b7d0]">Не удалось загрузить прогресс. <button type="button" className="font-bold text-[#70e6ff]" onClick={() => void progress.refresh()}>Повторить</button></div>;
   const courses = catalog.map((course) => ({ ...course, completed: progress.status === "member" ? getCompletedTopicCount(course, course.id, progress.completed) : 0 }));

@@ -57,7 +57,8 @@ export default function ReviewPage() {
     if (selected < 0) return;
     if (step === questions.length - 1) {
       try {
-        const key = "mindloom-review-results-v1";
+        if (!progress.userId) return;
+        const key = `mindloom-review-results-v2-${progress.userId}`;
         const saved = JSON.parse(window.localStorage.getItem(key) ?? "{}") as Record<string, { answers: number[]; completedAt: number }>;
         saved[courseId] = { answers, completedAt: Date.now() };
         window.localStorage.setItem(key, JSON.stringify(saved));

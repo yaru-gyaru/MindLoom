@@ -18,7 +18,7 @@ export type SiteEntry = {
 type SavedCourse = { id: string; config: CourseConfig; createdAt: number; updatedAt: number };
 type RemoteCourse = { id: string; content: CourseConfig; updated_at: string };
 const coursesKey = "mindloom-local-courses-v1";
-const savedCoursesKey = "mindloom-saved-courses-v1";
+const savedCoursesKey = "mindloom-saved-courses-v2";
 const sitesKey = "mindloom-local-sites-v1";
 const changeEvent = "mindloom-content-change";
 let courseSyncAt = 0;
@@ -105,15 +105,17 @@ export function useCourseCatalog(): CourseEntry[] {
   }, [raw]);
 }
 
-export function useSavedCourseIds(): string[] {
-  const raw = useSyncExternalStore(subscribe, () => readRaw(savedCoursesKey), () => "[]");
+export function useSavedCourseIds(scope: string): string[] {
+  const key = `${savedCoursesKey}:${scope}`;
+  const raw = useSyncExternalStore(subscribe, () => readRaw(key), () => "[]");
   return useMemo(() => parseList<string>(raw).filter((id) => typeof id === "string"), [raw]);
 }
 
-export function toggleSavedCourse(id: string) {
-  const saved = parseList<string>(readRaw(savedCoursesKey));
+export function toggleSavedCourse(id: string, scope: string) {
+  const key = `${savedCoursesKey}:${scope}`;
+  const saved = parseList<string>(readRaw(key));
   const next = saved.includes(id) ? saved.filter((item) => item !== id) : [id, ...saved];
-  window.localStorage.setItem(savedCoursesKey, JSON.stringify(next));
+  window.localStorage.setItem(key, JSON.stringify(next));
   window.dispatchEvent(new Event(changeEvent));
 }
 

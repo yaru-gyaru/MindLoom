@@ -19,7 +19,7 @@ export async function GET() {
       // Treat those rows as incomplete so they can be submitted again.
       if (row.completed_at && typeof row.answer === "string" && row.answer.trim()) completed.push(row.assignment_id);
     }
-    return Response.json({ answers, completed }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ userId: user.id, answers, completed }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Progress load failed", error);
     return Response.json({ error: supabaseSetupHint(error) }, { status: 503, headers: { "Cache-Control": "no-store" } });

@@ -6,6 +6,8 @@ import { AppShell, useAuthRole } from "@/components/app-shell";
 import { Icon } from "@/components/icons";
 import { defaultCourses, type CourseTopic } from "@/lib/roadmap-courses";
 import { useClientReady, useCourseCatalog } from "@/lib/local-content";
+import { getCompletedTopicCount } from "@/lib/course-progress";
+import { useUserProgress } from "@/lib/use-user-progress";
 
 type TopicStatus = "done" | "current" | "locked" | "preview";
 type Direction = "vertical" | "horizontal";
@@ -93,9 +95,16 @@ function GraphNode({ index, topic, completed, total, direction, selected, guest,
 
 export function RoadmapView({ courseId }: { courseId: string }) {
   const catalog = useCourseCatalog();
+  const userProgress = useUserProgress();
   const ready = useClientReady();
   const entry = catalog.find((item) => item.id === courseId);
-  const course = entry ?? defaultCourses.system;
+  const sourceCourse = entry ?? defaultCourses.system;
+  const course = {
+    ...sourceCourse,
+    completed: userProgress.status === "member"
+      ? getCompletedTopicCount(sourceCourse, courseId, userProgress.completed)
+      : 0,
+  };
   const role = useAuthRole();
   const total = course.topics.length;
   const progress = Math.round(course.completed / total * 100);
@@ -113,12 +122,16 @@ export function RoadmapView({ courseId }: { courseId: string }) {
   const [showCompleted, setShowCompleted] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [selectedTopicRaw, setSelectedTopic] = useState(entry?.completed ?? 0);
+  const [selectedTopicRaw, setSelectedTopic] = useState(0);
   const selectedTopic = Math.min(selectedTopicRaw, total - 1);
   const selectedStatus = topicStatus(selectedTopic, course.completed);
   const selectedTitle = course.topics[selectedTopic].title;
   const selectedSummary = course.topics[selectedTopic].summary;
   const selectedNumber = String(selectedTopic + 1).padStart(2, "0");
+
+  useEffect(() => {
+    setSelectedTopic(Math.min(course.completed, Math.max(0, total - 1)));
+  }, [course.completed, courseId, total]);
 
   useEffect(() => {
     const graph = graphScrollRef.current;
@@ -165,7 +178,7 @@ export function RoadmapView({ courseId }: { courseId: string }) {
           {showConnections && <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${direction === "vertical" ? VERTICAL_MAP_WIDTH : horizontalMapWidth} ${direction === "vertical" ? verticalMapHeight : HORIZONTAL_MAP_HEIGHT}`} fill="none" aria-hidden="true"><defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="#a9a5da" strokeWidth="1.4" /></marker></defs><g stroke="#b8b4dc" strokeWidth="2.5" markerEnd="url(#arrowhead)">{edges.map(([from, to]) => (role === "guest" || showCompleted || (from >= course.completed && to >= course.completed)) && <path key={`${from}-${to}`} d={connectionPath(from, to, direction, total)} />)}</g></svg>}
           {course.topics.map((topic, index) => (role === "guest" || showCompleted || index >= course.completed) && <GraphNode key={index} index={index} topic={topic} completed={course.completed} total={total} direction={direction} selected={selectedTopic === index} guest={role === "guest"} onSelect={() => selectTopic(index)} />)}
         </div></div>
-        <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-5 py-4 text-sm text-slate-500">{role === "guest" ? <span>{total} тем для просмотра</span> : <><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-[#59c391]" /> {course.completed} изучено</span><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-[#8178ff]" /> 1 в процессе</span><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-slate-300" /> {total - course.completed - 1} недоступно</span></>}<span className="ml-auto text-slate-500">Прокрутите карту, чтобы увидеть все ветви</span></div>
+        <div className="flex flex-wrap items-center gap-4 border-t border-slate-100 px-5 py-4 text-sm text-slate-500">{role === "guest" ? <span>{total} тем для просмотра</span> : <><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-[#59c391]" /> {course.completed} изучено</span><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-[#8178ff]" /> {course.completed < total ? 1 : 0} в процессе</span><span className="flex items-center gap-2"><i className="size-2 rounded-full bg-slate-300" /> {Math.max(0, total - course.completed - 1)} недоступно</span></>}<span className="ml-auto text-slate-500">Прокрутите карту, чтобы увидеть все ветви</span></div>
       </section>
 
       <aside className="space-y-5"><section className="rounded-[22px] border border-slate-200/80 bg-[#10182c] p-6 shadow-[0_4px_20px_rgba(29,34,72,0.03)]">
@@ -173,7 +186,7 @@ export function RoadmapView({ courseId }: { courseId: string }) {
         <h2 className="mt-5 text-xl font-bold tracking-[-0.025em]">{selectedTitle}</h2><p className="mt-2 text-sm leading-5 text-slate-500">{selectedSummary}</p>{saved && <p className="mt-2 text-xs font-semibold text-[#7166f6]">Сохранено на этом экране</p>}<div className="mt-5 flex items-center border-y border-slate-100 py-4 text-sm text-slate-500"><span className="ml-auto rounded-full bg-[#f1efff] px-2.5 py-1 font-semibold text-[#756bf1]">{role === "guest" ? "Просмотр" : selectedStatus === "done" ? "Изучено" : selectedStatus === "current" ? "В процессе" : "Позже"}</span></div>
         <p className="mt-5 text-sm leading-6 text-slate-600">{selectedSummary}</p>
         {<div className="mt-6 grid gap-3"><Link href={`/learn/${encodeURIComponent(courseId)}/${selectedTopic + 1}#lesson`} className="flex items-center justify-between rounded-xl bg-[#7166f6] px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#6257e6]"><span><span className="block">Пройти урок</span><span className="mt-1 block text-xs font-medium text-white/75">Изучить тему и примеры</span></span><Icon name="arrow" size={17} /></Link><Link href={`/learn/${encodeURIComponent(courseId)}/${selectedTopic + 1}#practice`} className="flex items-center justify-between rounded-[4px] border border-[#415574] bg-[#17223b] px-4 py-4 text-sm font-bold text-[#9feaff] transition hover:bg-[#21314d]"><span><span className="block">Пройти практику</span><span className="mt-1 block text-xs font-medium text-[#8178a2]">Выполнить задание и сохранить ответ</span></span><Icon name="arrow" size={17} /></Link></div>}
-      </section>{role !== "guest" && <div className="rounded-[4px] border border-[#276455] bg-[#102c2a] p-5 shadow-[4px_4px_0_#030611]"><div className="flex items-center gap-2 text-[#65d6a4]"><Icon name="sparkles" size={17} /><span className="text-sm font-bold">Текущий этап</span></div><p className="mt-2 text-sm leading-5 text-[#c7d9e7]">Тема {course.completed + 1} «{course.topics[course.completed].title}» в процессе.{course.completed + 1 < total && <> Следующая тема — «{course.topics[course.completed + 1].title}».</>}</p></div>}</aside>
+      </section>{role !== "guest" && course.completed < total && <div className="rounded-[4px] border border-[#276455] bg-[#102c2a] p-5 shadow-[4px_4px_0_#030611]"><div className="flex items-center gap-2 text-[#65d6a4]"><Icon name="sparkles" size={17} /><span className="text-sm font-bold">Текущий этап</span></div><p className="mt-2 text-sm leading-5 text-[#c7d9e7]">Тема {course.completed + 1} «{course.topics[course.completed].title}» в процессе.{course.completed + 1 < total && <> Следующая тема — «{course.topics[course.completed + 1].title}».</>}</p></div>}</aside>
     </div>
   </AppShell>;
 }

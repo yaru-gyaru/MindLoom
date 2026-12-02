@@ -45,7 +45,9 @@ export function useAuthRole(): DemoRole {
 }
 
 function canViewSection(role: DemoRole, section: Section) {
-  if (role === "admin") return true;
+  // The administrator account is for platform management, not for learning as
+  // another account. Keep its workspace limited to the admin area and profile.
+  if (role === "admin") return section === "admin" || section === "profile";
   if (section === "admin") return false;
   return role === "user" || section === "home" || section === "roadmap" || section === "catalog";
 }
@@ -143,7 +145,7 @@ export function AppShell({ active, children }: { active: Section; children: Reac
           {visibleNav.map((item) => <Link key={item.id} href={item.href} aria-current={active === item.id ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6258f4] ${active === item.id ? "bg-[#f0efff] text-[#5147d7]" : "text-slate-600"}`}>{item.label}</Link>)}
           {auth.user && <Link href="/profile" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6258f4]">Профиль</Link>}
         </nav>
-        <div className="site-content mx-auto max-w-[1500px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">{active === "admin" ? children : !auth.loaded ? <div className="mx-auto max-w-xl rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-center text-[#a7b7d0]">Проверяем вход в аккаунт…</div> : canViewSection(role, active) ? children : <div className="mx-auto max-w-xl rounded-[24px] border border-slate-200 bg-white p-7 text-center shadow-[0_8px_28px_rgba(29,34,72,0.05)] sm:p-10"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#eeecff] text-[#7166f6]"><Icon name="lock" size={23} /></span><h1 className="mt-5 text-2xl font-bold">Раздел недоступен</h1><p className="mt-3 text-sm leading-6 text-slate-600">Войдите в аккаунт, чтобы открыть этот раздел.</p><div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/login" className="rounded-xl bg-[#7166f6] px-4 py-2.5 text-sm font-semibold text-white">Войти</Link><Link href="/register" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Создать аккаунт</Link></div></div>}</div>
+        <div className="site-content mx-auto max-w-[1500px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">{!auth.loaded ? <div className="mx-auto max-w-xl rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-center text-[#a7b7d0]">Проверяем вход в аккаунт…</div> : canViewSection(role, active) ? children : <div className="mx-auto max-w-xl rounded-[24px] border border-[#344360] bg-[#10182c] p-7 text-center shadow-[4px_4px_0_#030611] sm:p-10"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#17223b] text-[#70e6ff]"><Icon name="lock" size={23} /></span><h1 className="mt-5 text-2xl font-bold text-[#edf4ff]">Раздел недоступен</h1><p className="mt-3 text-sm leading-6 text-[#a7b7d0]">{role === "admin" ? "Администраторская учётная запись предназначена для управления платформой. Учебные курсы и прогресс доступны в пользовательском аккаунте." : "Войдите в аккаунт, чтобы открыть этот раздел."}</p><div className="mt-6 flex flex-wrap justify-center gap-3">{role === "admin" ? <><Link href="/admin" className="rounded-xl bg-[#087f9a] px-4 py-2.5 text-sm font-semibold text-white">Админ-панель</Link><Link href="/profile" className="rounded-xl border border-[#344360] px-4 py-2.5 text-sm font-semibold text-[#cbd5e1]">Профиль</Link></> : <><Link href="/login" className="rounded-xl bg-[#7166f6] px-4 py-2.5 text-sm font-semibold text-white">Войти</Link><Link href="/register" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Создать аккаунт</Link></>}</div></div>}</div>
       </div>
     </div>
   );
