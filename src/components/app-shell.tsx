@@ -73,9 +73,7 @@ export function AppShell({ active, children }: { active: Section; children: Reac
   const [accountOpen, setAccountOpen] = useState(false);
   const accountName = auth.user?.displayName ?? "Гость";
   const initials = auth.user?.displayName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() ?? "В";
-  const visibleNav = role === "admin" || active === "admin"
-    ? nav.filter((item) => item.id === "admin")
-    : nav.filter((item) => canViewSection(role, item.id));
+  const visibleNav = nav.filter((item) => canViewSection(role, item.id));
 
   useEffect(() => {
     const refreshAuth = () => {

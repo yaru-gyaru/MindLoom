@@ -138,16 +138,21 @@ export function LessonPage({ courseId, topicNumber }: { courseId: string; topicN
 
   async function completeLesson() {
     if (!course) return;
+    if (!answer.trim()) {
+      setProgressStatus("Сначала запиши своё решение в поле практики.");
+      document.getElementById("practice-answer")?.focus();
+      return;
+    }
     setCompleting(true);
     setProgressStatus("");
     try {
       const response = await fetch("/api/progress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignmentId: `${courseId}:${topicNumber}`, action: "complete" }),
+        body: JSON.stringify({ assignmentId: `${courseId}:${topicNumber}`, action: "complete", answer }),
       });
       if (!response.ok) throw new Error("Could not save progress");
-        window.dispatchEvent(new Event("mindloom-progress-change"));
+      window.dispatchEvent(new Event("mindloom-progress-change"));
     } catch {
       setProgressStatus("Не удалось сохранить прогресс. Войдите в аккаунт и проверьте подключение к серверу.");
       setCompleting(false);
@@ -181,7 +186,7 @@ export function LessonPage({ courseId, topicNumber }: { courseId: string; topicN
 
           <article id="practice" className="mt-6 scroll-mt-24 overflow-hidden rounded-[22px] border-2 border-[#493950] bg-[#10182c] shadow-[5px_5px_0_#493950]"><div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#eee7f0] bg-[#17223b] px-6 py-5 sm:px-8"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-[#173b37] text-[#4b853e]"><Icon name="check" size={20} /></span><div><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#71896b]">Практика</p><h2 className="text-xl font-extrabold">Твоя миссия</h2></div></div><span className="rounded-full bg-[#3b3023] px-3 py-1.5 text-xs font-extrabold text-[#936126]">Награда · 50 XP</span></div><div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.85fr)]"><div className="p-6 sm:p-8"><LessonContent content={material.practice} /></div><div className="border-t-2 border-[#eee7f0] bg-[#faf8fc] p-5 sm:p-7 lg:border-l-2 lg:border-t-0"><div className="mb-3 flex items-center justify-between gap-3"><label htmlFor="practice-answer" className="text-sm font-extrabold">{isPython ? "Твой код" : "Твоё решение"}</label><span className="rounded-md bg-[#34233a] px-2 py-1 font-mono text-[10px] font-bold text-[#ffe095]">{isPython ? "PYTHON" : "ЗАМЕТКИ"}</span></div><textarea id="practice-answer" value={answer} onChange={(event) => setAnswer(event.target.value)} rows={12} spellCheck={!isPython} placeholder={isPython ? "# Напиши решение задания здесь\n\ndef main():\n    " : "Запиши ход решения, выводы и вопросы по заданию…"} className={`w-full resize-y rounded-xl border-2 border-[#493950] bg-[#302738] p-4 text-sm leading-6 text-[#f4edf8] outline-none placeholder:text-white/40 focus:border-[#9b76d1] focus:ring-4 focus:ring-[#9b76d1]/15 ${isPython ? "font-mono" : "font-sans"}`} /><p className="mt-2 text-xs leading-5 text-slate-500">Ответ сохраняется в браузере автоматически. Можно вернуться к нему позже.</p></div></div></article>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border-2 border-[#493950] bg-[#fff] p-5 shadow-[4px_4px_0_#493950]"><div><p className="text-sm font-semibold text-slate-600">{completed ? "Миссия завершена. Отличная работа!" : "Готово? Заверши миссию и открой следующий уровень."}</p>{progressStatus && <p role="status" className="mt-2 text-sm text-rose-700">{progressStatus}</p>}</div><div className="flex flex-wrap gap-2">{!completed && <button type="button" disabled={completing} onClick={completeLesson} className="rounded-xl bg-[#7253a1] px-5 py-3 text-sm font-extrabold text-white hover:bg-[#60448a] disabled:opacity-60">{completing ? "Сохраняем…" : "Завершить миссию · +50 XP"}</button>}{nextHref && <Link href={nextHref} className="rounded-xl border-2 border-[#493950] bg-[#3b3023] px-5 py-3 text-sm font-extrabold text-[#68441a] hover:bg-[#ffe7aa]">Следующая миссия →</Link>}</div></div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[18px] border-2 border-[#493950] bg-[#fff] p-5 shadow-[4px_4px_0_#493950]"><div><p className="text-sm font-semibold text-slate-600">{completed ? "Миссия завершена. Отличная работа!" : "Готово? Заверши миссию и открой следующий уровень."}</p>{!completed && !answer.trim() && <p className="mt-2 text-sm text-slate-500">Перед завершением напиши решение в поле практики.</p>}{progressStatus && <p role="status" className="mt-2 text-sm text-rose-700">{progressStatus}</p>}</div><div className="flex flex-wrap gap-2">{!completed && <button type="button" disabled={completing || !answer.trim()} onClick={completeLesson} className="rounded-xl bg-[#7253a1] px-5 py-3 text-sm font-extrabold text-white hover:bg-[#60448a] disabled:cursor-not-allowed disabled:opacity-50">{completing ? "Сохраняем…" : "Завершить миссию · +50 XP"}</button>}{nextHref && <Link href={nextHref} className="rounded-xl border-2 border-[#493950] bg-[#3b3023] px-5 py-3 text-sm font-extrabold text-[#68441a] hover:bg-[#ffe7aa]">Следующая миссия →</Link>}</div></div>
         </>}
       </section>
 

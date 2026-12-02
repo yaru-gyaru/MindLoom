@@ -1,4 +1,4 @@
-import { ensureSchema, getSupabase } from "@/lib/server/db";
+import { ensureSchema, getSupabase, supabaseSetupHint } from "@/lib/server/db";
 import { getSessionUser, requireSameOrigin } from "@/lib/server/auth";
 
 const maxBodyLength = 18_000;
@@ -15,12 +15,14 @@ export async function GET() {
     const completed: string[] = [];
     for (const row of rows ?? []) {
       if (row.answer) answers[row.assignment_id] = row.answer;
-      if (row.completed_at) completed.push(row.assignment_id);
+      // Older clients could mark a mission done with an empty practice field.
+      // Treat those rows as incomplete so they can be submitted again.
+      if (row.completed_at && typeof row.answer === "string" && row.answer.trim()) completed.push(row.assignment_id);
     }
     return Response.json({ answers, completed }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Progress load failed", error);
-    return Response.json({ error: "Не удалось загрузить прогресс из базы данных." }, { status: 503 });
+    return Response.json({ error: supabaseSetupHint(error) }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
 
@@ -51,13 +53,16 @@ export async function POST(request: Request) {
       return Response.json({ saved: true });
     }
     if (data.action === "complete") {
+      const answer = typeof data.answer === "string" ? data.answer : "";
+      if (!answer.trim()) return Response.json({ error: "Сначала запишите решение практического задания." }, { status: 400 });
+      if (Buffer.byteLength(answer, "utf8") > 16_000) return Response.json({ error: "Ответ слишком большой." }, { status: 413 });
       const supabase = getSupabase();
       const { data: existing, error: readError } = await supabase.from("user_progress")
         .select("completed_at").eq("user_id", user.id).eq("assignment_id", assignmentId).maybeSingle();
       if (readError) throw readError;
       const now = new Date().toISOString();
       const { error } = await supabase.from("user_progress").upsert({
-        user_id: user.id, assignment_id: assignmentId, completed_at: existing?.completed_at ?? now, updated_at: now,
+        user_id: user.id, assignment_id: assignmentId, answer, completed_at: existing?.completed_at ?? now, updated_at: now,
       }, { onConflict: "user_id,assignment_id" });
       if (error) throw error;
       return Response.json({ saved: true });
@@ -65,6 +70,6 @@ export async function POST(request: Request) {
     return Response.json({ error: "Неизвестное действие." }, { status: 400 });
   } catch (error) {
     console.error("Progress save failed", error);
-    return Response.json({ error: "Не удалось сохранить прогресс в базе данных." }, { status: 503 });
+    return Response.json({ error: supabaseSetupHint(error) }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
