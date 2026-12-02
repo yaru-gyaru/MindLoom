@@ -86,6 +86,7 @@ async function AdminDashboard() {
     completed_answers: account.completed_answers,
   }));
   const userColumns: SortableColumn[] = [
+    { key: "id", label: "ID", style: "muted" },
     { key: "name", label: "Имя", style: "strong" },
     { key: "email", label: "Почта", style: "muted" },
     { key: "role", label: "Роль", style: "role" },
@@ -95,6 +96,7 @@ async function AdminDashboard() {
   ];
   const tableActivities = activities.map((item) => ({
     id: `${item.user_id}:${item.assignment_id}`,
+    user_id: item.user_id,
     user_name: accountById.get(item.user_id)?.display_name ?? "Аккаунт не найден",
     email: accountById.get(item.user_id)?.email ?? "",
     assignment_id: item.assignment_id,
@@ -104,6 +106,7 @@ async function AdminDashboard() {
     last_activity_sort: item.last_activity,
   }));
   const activityColumns: SortableColumn[] = [
+    { key: "user_id", label: "ID пользователя", style: "muted" },
     { key: "user_name", label: "Пользователь", style: "strong" },
     { key: "email", label: "Почта", style: "muted" },
     { key: "assignment_id", label: "Задание", style: "strong" },

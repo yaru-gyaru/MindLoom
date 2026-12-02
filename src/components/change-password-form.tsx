@@ -6,6 +6,7 @@ import { PasswordInput } from "@/components/password-input";
 const inputClass = "mt-2 w-full rounded-xl border border-[#344360] bg-[#0a1322] px-4 py-3 text-[#edf4ff] outline-none focus:border-[#70e6ff] focus:ring-2 focus:ring-[#70e6ff]/15";
 
 export function ChangePasswordForm() {
+  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -43,15 +44,19 @@ export function ChangePasswordForm() {
     }
   }
 
-  return <section className="mt-6 rounded-2xl border border-[#344360] bg-[#10182c] p-5 shadow-[4px_4px_0_#030611] sm:p-8">
-    <div><h2 className="text-xl font-semibold text-[#edf4ff]">Смена пароля</h2><p className="mt-1 text-sm text-[#a7b7d0]">Для подтверждения введи текущий пароль. Новый пароль должен содержать не менее 8 символов.</p></div>
-    <form onSubmit={submit} className="mt-5 grid gap-5 sm:grid-cols-2">
+  return <section className="mt-6 w-full rounded-2xl border border-[#344360] bg-[#10182c] p-5 shadow-[4px_4px_0_#030611] sm:p-8">
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div><h2 className="text-xl font-semibold text-[#edf4ff]">Смена пароля</h2><p className="mt-1 text-sm text-[#a7b7d0]">Форма откроется на всю ширину страницы только по вашему запросу.</p></div>
+      <button type="button" aria-expanded={expanded} onClick={() => { setExpanded((value) => !value); setError(""); }} className="rounded-xl border border-[#8e79d2] bg-[#6651ac] px-6 py-3 font-bold text-white shadow-[0_4px_0_#382d62] transition hover:bg-[#7863c2]">{expanded ? "Свернуть" : "Сменить пароль"}</button>
+    </div>
+    {expanded && <form onSubmit={submit} className="mt-7 grid w-full gap-5 border-t border-[#344360] pt-7 sm:grid-cols-2">
       <label className="block text-sm font-semibold text-[#dce7f8] sm:col-span-2">Текущий пароль<PasswordInput name="currentPassword" required autoComplete="current-password" className={inputClass} /></label>
       <label className="block text-sm font-semibold text-[#dce7f8]">Новый пароль<PasswordInput name="newPassword" required minLength={8} maxLength={72} autoComplete="new-password" className={inputClass} /></label>
       <label className="block text-sm font-semibold text-[#dce7f8]">Повторите новый пароль<PasswordInput name="confirmPassword" required minLength={8} maxLength={72} autoComplete="new-password" className={inputClass} /></label>
+      <p className="text-xs text-[#8091aa] sm:col-span-2">Новый пароль должен содержать не менее 8 символов.</p>
       {error && <p role="alert" className="rounded-xl border border-rose-400/40 bg-rose-950/40 p-3 text-sm text-rose-200 sm:col-span-2">{error}</p>}
       {message && <p role="status" className="rounded-xl border border-emerald-400/30 bg-emerald-950/30 p-3 text-sm text-emerald-200 sm:col-span-2">{message}</p>}
-      <div className="sm:col-span-2"><button type="submit" disabled={busy} className="rounded-xl border border-[#8e79d2] bg-[#6651ac] px-6 py-3 font-bold text-white shadow-[0_4px_0_#382d62] transition hover:bg-[#7863c2] disabled:cursor-wait disabled:opacity-60">{busy ? "Сохраняем…" : "Изменить пароль"}</button></div>
-    </form>
+      <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" disabled={busy} className="rounded-xl border border-[#8e79d2] bg-[#6651ac] px-6 py-3 font-bold text-white shadow-[0_4px_0_#382d62] transition hover:bg-[#7863c2] disabled:cursor-wait disabled:opacity-60">{busy ? "Сохраняем…" : "Изменить пароль"}</button><button type="button" onClick={() => { setExpanded(false); setError(""); setMessage(""); }} className="rounded-xl border border-[#344360] px-6 py-3 font-semibold text-[#cbd5e1] hover:bg-[#17223b]">Отмена</button></div>
+    </form>}
   </section>;
 }
