@@ -6,13 +6,15 @@ MindLoom помогает составить план изучения любо�
 
 ## Supabase backend and local setup
 
-MindLoom stores accounts and profile details in Supabase `users`, practical progress in `user_progress`, and shared course edits in `course_content`. Course changes made by an administrator in the course editor are stored centrally and shown to all learners. The Next.js server accesses Supabase with its server-only secret key; the browser never receives that key.
+MindLoom stores accounts and profile details in Supabase `users`, practical progress in `user_progress`, shared course edits in `course_content`, and one-time password reset tokens in `password_reset_tokens`. Course changes made by an administrator in the course editor are stored centrally and shown to all learners. The Next.js server accesses Supabase with its server-only secret key; the browser never receives that key.
 
 1. Create a Supabase project and copy its project URL and secret key into `.env.local` as `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Keep the existing `AUTH_SECRET`.
-2. Open the Supabase SQL Editor, paste `supabase/schema.sql`, and run it once. This creates the account, progress, and shared course-content tables and enables row-level security. On an existing project, run `supabase/course-content.sql` to add only the shared course table.
+2. Open the Supabase SQL Editor, paste `supabase/schema.sql`, and run it once. This creates the account, progress, shared course-content, and password-reset tables and enables row-level security. On an existing project, run `supabase/course-content.sql` and `supabase/password-reset.sql` to add the corresponding tables.
 3. Start the app with `npm run dev`.
 
 To move existing accounts and progress from the local Docker database, keep `DATABASE_URL` in `.env.local`, run the schema first, then run `npm run migrate:supabase`. The migration preserves account IDs, password hashes, roles, profile fields, and progress; it leaves the Docker database unchanged as a backup.
+
+For password recovery, configure `RESEND_API_KEY` and `EMAIL_FROM` in `.env.local`; the sender address/domain must be verified in Resend. Set `NEXT_PUBLIC_SITE_URL` to the public site origin after deployment. Reset links expire after 30 minutes and work once.
 
 The API routes use Supabase for registration, login lookup, profile updates, progress, and admin dashboard data. Do not put the Supabase secret key in a `NEXT_PUBLIC_` variable or browser code.
 

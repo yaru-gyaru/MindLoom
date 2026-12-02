@@ -36,6 +36,17 @@ create table if not exists public.user_progress (
 create index if not exists user_progress_user_updated_idx
   on public.user_progress(user_id, updated_at desc);
 
+create table if not exists public.password_reset_tokens (
+  token_hash text primary key,
+  user_id uuid not null references public.users(id) on delete cascade,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists password_reset_tokens_user_created_idx
+  on public.password_reset_tokens(user_id, created_at desc);
+
 -- Shared course content edited by administrators and read by every learner.
 create table if not exists public.course_content (
   id text primary key,
@@ -48,8 +59,9 @@ create table if not exists public.course_content (
 alter table public.users enable row level security;
 alter table public.user_progress enable row level security;
 alter table public.course_content enable row level security;
+alter table public.password_reset_tokens enable row level security;
 
-revoke all on table public.users, public.user_progress, public.course_content from anon, authenticated;
-grant select, insert, update, delete on table public.users, public.user_progress, public.course_content to service_role;
+revoke all on table public.users, public.user_progress, public.course_content, public.password_reset_tokens from anon, authenticated;
+grant select, insert, update, delete on table public.users, public.user_progress, public.course_content, public.password_reset_tokens to service_role;
 
 notify pgrst, 'reload schema';

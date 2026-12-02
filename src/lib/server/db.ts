@@ -10,6 +10,7 @@ type ProgressRecord = {
 };
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 type CourseContentRecord = { id: string; content: Json; updated_by: string | null; created_at: string; updated_at: string };
+type PasswordResetRecord = { token_hash: string; user_id: string; expires_at: string; used_at: string | null; created_at: string };
 type Table<Row, Insert> = { Row: Row; Insert: Insert; Update: Partial<Row>; Relationships: [] };
 export type Database = {
   public: {
@@ -17,6 +18,7 @@ export type Database = {
       users: Table<UserRecord, Partial<UserRecord> & Pick<UserRecord, "id" | "email" | "display_name" | "password_hash">>;
       user_progress: Table<ProgressRecord, Partial<ProgressRecord> & Pick<ProgressRecord, "user_id" | "assignment_id">>;
       course_content: Table<CourseContentRecord, Partial<CourseContentRecord> & Pick<CourseContentRecord, "id" | "content">>;
+      password_reset_tokens: Table<PasswordResetRecord, Pick<PasswordResetRecord, "token_hash" | "user_id" | "expires_at"> & Partial<PasswordResetRecord>>;
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
@@ -78,4 +80,9 @@ export async function ensureSchema() {
 export async function ensureCourseContentSchema() {
   const { error } = await getSupabase().from("course_content").select("id").limit(0);
   if (error) throw new Error(`Supabase table "course_content" is unavailable. Run supabase/course-content.sql in the Supabase SQL Editor. ${error.message}`);
+}
+
+export async function ensurePasswordResetSchema() {
+  const { error } = await getSupabase().from("password_reset_tokens").select("token_hash").limit(0);
+  if (error) throw new Error(`Supabase table "password_reset_tokens" is unavailable. Run supabase/password-reset.sql in the Supabase SQL Editor. ${error.message}`);
 }

@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const password = typeof data.password === "string" ? data.password : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return Response.json({ error: "Введите корректный адрес электронной почты." }, { status: 400 });
   if (displayName.length < 2 || displayName.length > 60) return Response.json({ error: "Имя должно содержать от 2 до 60 символов." }, { status: 400 });
-  if (password.length < 10 || Buffer.byteLength(password, "utf8") > 72) return Response.json({ error: "Пароль должен содержать от 10 до 72 байт." }, { status: 400 });
+  if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) return Response.json({ error: "Пароль должен содержать не менее 8 символов и не более 72 байт." }, { status: 400 });
   try {
     await ensureSchema();
     const id = randomUUID();
