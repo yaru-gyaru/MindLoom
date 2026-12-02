@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AppShell, HomeContentGrid, MemberOnly } from "@/components/app-shell";
+import { AppShell, HomeContentGrid } from "@/components/app-shell";
 import { Icon } from "@/components/icons";
-import { HomeCourseCards } from "@/components/home-course-cards";
+import { CompletedCourseReview, HomeCourseCards, HomeProgressOverview } from "@/components/home-course-cards";
 import { HomeSiteCards } from "@/components/home-site-cards";
 
 export default function Home() {
@@ -23,9 +23,9 @@ export default function Home() {
           <HomeCourseCards />
         </section>
         <HomeSiteCards />
-        <MemberOnly><section className="grid gap-4 md:grid-cols-2"><Link href="/review" className="flex min-h-36 items-center gap-5 rounded-2xl border border-[#415574] bg-[#14283b] p-5 transition-colors hover:bg-[#1c3650]"><span className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-[#0b1222] text-[#70e6ff]"><Icon name="layers" size={24} /></span><div><p className="text-sm font-bold uppercase tracking-[0.15em] text-[#a99aff]">Ежедневное повторение</p><h3 className="mt-2 text-base font-bold">Закрепите знания</h3><p className="mt-1 text-sm leading-5 text-slate-500">Сегодня вас ждут 5 коротких вопросов</p></div><Icon name="arrow" size={18} className="ml-auto shrink-0 text-[#7166f6]" /></Link><div className="flex min-h-36 items-center gap-5 rounded-2xl border border-slate-200/75 bg-[#10182c] p-5"><span className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-[#e9f8f0] text-[#47b58c]"><Icon name="target" size={24} /></span><div><p className="text-sm font-bold uppercase tracking-[0.15em] text-[#62b99a]">Ваш ритм</p><h3 className="mt-2 text-base font-bold">3 дня подряд</h3><p className="mt-1 text-sm leading-5 text-slate-500">Маленькие шаги дают большой результат</p></div></div></section></MemberOnly>
+        <CompletedCourseReview />
       </div>
-      <MemberOnly><aside className="space-y-5"><div className="rounded-2xl border border-slate-200/75 bg-[#10182c] p-5"><div className="flex items-center justify-between"><h2 className="text-sm font-bold">Ваш прогресс</h2><Icon name="more" size={17} className="text-slate-300" /></div><div className="mt-6 flex items-center gap-5"><div className="flex size-23 shrink-0 items-center justify-center rounded-full border-[9px] border-[#766cf4] text-xl font-bold">68%</div><div><p className="text-sm font-semibold">System Design</p><p className="mt-1 text-sm leading-5 text-slate-500">17 из 25 тем изучено</p><p className="mt-2 text-sm font-semibold text-[#7166f6]">Отличный темп!</p></div></div><div className="mt-6 border-t border-slate-100 pt-5"><div className="flex justify-between text-sm"><span className="text-slate-500">Текущая тема</span><span className="font-semibold">Сеть доставки контента</span></div></div></div><div className="rounded-2xl border border-slate-200/75 bg-[#10182c] p-5"><h2 className="text-sm font-bold">Активность за неделю</h2><p className="mt-1 text-sm text-slate-500">Каждый день — новая точка на карте</p><div className="mt-6 flex items-end justify-between gap-2">{[42, 68, 49, 82, 56, 96, 70].map((height, index) => <div key={index} className="flex flex-1 flex-col items-center gap-2"><div className={`w-full max-w-5 rounded-t-md ${index === 5 ? "bg-[#7166f6]" : "bg-[#e5e3fb]"}`} style={{ height: `${height}px` }} /><span className="text-sm text-slate-500">{["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][index]}</span></div>)}</div></div></aside></MemberOnly>
+      <HomeProgressOverview />
     </HomeContentGrid>
   </AppShell>;
 }

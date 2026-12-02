@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { Icon } from "@/components/icons";
 import { CourseCard } from "@/components/course-card";
 import { useCourseCatalog, useSavedCourseIds } from "@/lib/local-content";
+import { getCompletedTopicCount } from "@/lib/course-progress";
+import { useUserProgress } from "@/lib/use-user-progress";
 
 const categoryOrder = ["Разработка", "Backend-разработка", "Языки программирования", "Дизайн"];
 
@@ -16,7 +18,11 @@ function categorySort(a: string, b: string) {
 }
 
 export function CourseCatalog() {
-  const courses = useCourseCatalog();
+  const catalog = useCourseCatalog();
+  const progress = useUserProgress();
+  const courses = progress.status === "member"
+    ? catalog.map((course) => ({ ...course, completed: getCompletedTopicCount(course, course.id, progress.completed) }))
+    : catalog.map((course) => ({ ...course, completed: 0 }));
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Все типы");
   const categories = useMemo(() => [...new Set(courses.map((course) => course.category))].sort(categorySort), [courses]);
@@ -41,8 +47,12 @@ export function CourseCatalog() {
 }
 
 export function MyCourseLibrary() {
-  const courses = useCourseCatalog();
+  const catalog = useCourseCatalog();
+  const progress = useUserProgress();
   const savedIds = useSavedCourseIds();
+  if (progress.status === "loading") return <div className="rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#a7b7d0]">Загружаем курсы и твой прогресс…</div>;
+  if (progress.status === "error") return <div role="alert" className="rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#a7b7d0]">Не удалось загрузить прогресс. <button type="button" className="font-bold text-[#70e6ff]" onClick={() => void progress.refresh()}>Повторить</button></div>;
+  const courses = catalog.map((course) => ({ ...course, completed: progress.status === "member" ? getCompletedTopicCount(course, course.id, progress.completed) : 0 }));
   const library = courses.filter((course) => course.completed > 0 || savedIds.includes(course.id));
   const inProgress = library.filter((course) => course.completed > 0 && course.completed < course.topics.length);
   const completed = library.filter((course) => course.completed >= course.topics.length);

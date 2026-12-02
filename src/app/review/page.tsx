@@ -1,15 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { Icon } from "@/components/icons";
 import { questionPools, quizCourses, type QuizCourseId } from "@/lib/demo-quiz";
+import { useCourseCatalog } from "@/lib/local-content";
+import { isCourseCompleted } from "@/lib/course-progress";
+import { useUserProgress } from "@/lib/use-user-progress";
 
 export default function ReviewPage() {
   const router = useRouter();
-  const [courseId, setCourseId] = useState<QuizCourseId>("system");
+  const catalog = useCourseCatalog();
+  const progress = useUserProgress();
+  const availableCourses = useMemo(() => quizCourses.filter((quizCourse) => {
+    const course = catalog.find((item) => item.id === quizCourse.id);
+    return course && isCourseCompleted(course, course.id, progress.completed);
+  }), [catalog, progress.completed]);
+  const [selectedCourseId, setSelectedCourseId] = useState<QuizCourseId>("system");
+  const courseId = availableCourses.some((course) => course.id === selectedCourseId)
+    ? selectedCourseId
+    : availableCourses[0]?.id ?? "system";
   const [step, setStep] = useState(0);
   const questions = questionPools[courseId];
   const [answers, setAnswers] = useState<number[]>(() => Array(questionPools.system.length).fill(-1));
@@ -20,15 +32,16 @@ export default function ReviewPage() {
 
   useEffect(() => {
     const requestedCourse = new URLSearchParams(window.location.search).get("course");
-    if (quizCourses.some((course) => course.id === requestedCourse)) {
-      const nextCourse = requestedCourse as QuizCourseId;
-      setCourseId(nextCourse);
-      setAnswers(Array(questionPools[nextCourse].length).fill(-1));
+    const nextCourse = availableCourses.find((course) => course.id === requestedCourse) ?? availableCourses[0];
+    if (nextCourse && nextCourse.id !== selectedCourseId) {
+      setSelectedCourseId(nextCourse.id);
+      setStep(0);
+      setAnswers(Array(questionPools[nextCourse.id].length).fill(-1));
     }
-  }, []);
-
+  }, [availableCourses, selectedCourseId]);
   function chooseCourse(nextCourse: QuizCourseId) {
-    setCourseId(nextCourse);
+    if (!availableCourses.some((course) => course.id === nextCourse)) return;
+    setSelectedCourseId(nextCourse);
     setStep(0);
     setAnswers(Array(questionPools[nextCourse].length).fill(-1));
     const url = new URL(window.location.href);
@@ -55,10 +68,15 @@ export default function ReviewPage() {
     }
   }
 
+  if (progress.status === "loading") return <AppShell active="review"><div className="rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#a7b7d0]">Проверяем завершённые курсы…</div></AppShell>;
+  if (progress.status === "error") return <AppShell active="review"><div role="alert" className="rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#a7b7d0]">Не удалось загрузить прогресс. <button type="button" className="font-bold text-[#70e6ff]" onClick={() => void progress.refresh()}>Повторить</button></div></AppShell>;
+  if (progress.status === "guest") return <AppShell active="review"><div className="rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#a7b7d0]">Войди в аккаунт, чтобы открыть повторение.</div></AppShell>;
+  if (availableCourses.length === 0) return <AppShell active="review"><div className="rounded-2xl border border-[#344360] bg-[#10182c] p-7 text-center text-[#a7b7d0]"><h1 className="text-xl font-bold text-[#eef2ff]">Повторение пока закрыто</h1><p className="mt-2">Заверши все уроки курса — тогда здесь появятся вопросы по нему.</p><Link href="/catalog" className="mt-4 inline-flex font-bold text-[#70e6ff]">Открыть каталог курсов →</Link></div></AppShell>;
+
   return <AppShell active="review">
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div><p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#655f83]">Интервальное повторение · демо</p><h1 className="mt-2 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">Время закрепить знания</h1><p className="mt-2 text-base leading-7 text-slate-600">Выберите курс, ответьте на вопросы и посмотрите разбор.</p></div>
-      <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600"><span>Курс</span><select value={courseId} onChange={(event) => chooseCourse(event.target.value as QuizCourseId)} className="max-w-48 bg-transparent font-bold text-[#6258f4] outline-none">{quizCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+      <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600"><span>Курс</span><select value={courseId} onChange={(event) => chooseCourse(event.target.value as QuizCourseId)} className="max-w-48 bg-transparent font-bold text-[#6258f4] outline-none">{availableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
     </div>
 
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">

@@ -147,6 +147,7 @@ export function LessonPage({ courseId, topicNumber }: { courseId: string; topicN
         body: JSON.stringify({ assignmentId: `${courseId}:${topicNumber}`, action: "complete" }),
       });
       if (!response.ok) throw new Error("Could not save progress");
+        window.dispatchEvent(new Event("mindloom-progress-change"));
     } catch {
       setProgressStatus("Не удалось сохранить прогресс. Войдите в аккаунт и проверьте подключение к серверу.");
       setCompleting(false);
