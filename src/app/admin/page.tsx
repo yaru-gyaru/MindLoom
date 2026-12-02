@@ -69,19 +69,38 @@ async function AdminDashboard() {
     completed_answers: userProgress.get(account.id)?.completed_answers ?? 0,
   }));
   const activities = [...activity.values()].sort((a, b) => b.last_activity.localeCompare(a.last_activity)).slice(0, 12);
-  const userColumns: SortableColumn<UserRow>[] = [
-    { key: "name", label: "Имя", value: (account) => `${account.display_name} ${account.surname}`.trim(), render: (account) => <span className="font-semibold text-[#edf4ff]">{account.display_name}{account.surname ? ` ${account.surname}` : ""}</span> },
-    { key: "email", label: "Почта", value: (account) => account.email, render: (account) => <span className="text-[#a7b7d0]">{account.email}</span> },
-    { key: "role", label: "Роль", value: (account) => account.role, render: (account) => <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${account.role === "admin" ? "bg-[#332c50] text-[#c8baff]" : "bg-[#183443] text-[#8fe7f5]"}`}>{account.role === "admin" ? "Администратор" : "Пользователь"}</span> },
-    { key: "created_at", label: "Регистрация", value: (account) => account.created_at, render: (account) => <span className="text-[#a7b7d0]">{dateTime.format(new Date(account.created_at))}</span> },
-    { key: "saved_answers", label: "Ответы", value: (account) => account.saved_answers, render: (account) => <span className="text-[#edf4ff]">{account.saved_answers}</span> },
-    { key: "completed_answers", label: "Завершено", value: (account) => account.completed_answers, render: (account) => <span className="text-[#edf4ff]">{account.completed_answers}</span> },
+  const tableUsers = users.map((account) => ({
+    id: account.id,
+    name: `${account.display_name}${account.surname ? ` ${account.surname}` : ""}`,
+    email: account.email,
+    role: account.role === "admin" ? "Администратор" : "Пользователь",
+    role_code: account.role,
+    registration: dateTime.format(new Date(account.created_at)),
+    registration_sort: account.created_at,
+    saved_answers: account.saved_answers,
+    completed_answers: account.completed_answers,
+  }));
+  const userColumns: SortableColumn[] = [
+    { key: "name", label: "Имя", style: "strong" },
+    { key: "email", label: "Почта", style: "muted" },
+    { key: "role", label: "Роль", style: "role" },
+    { key: "registration", sortKey: "registration_sort", label: "Регистрация", style: "muted" },
+    { key: "saved_answers", label: "Ответы" },
+    { key: "completed_answers", label: "Завершено" },
   ];
-  const activityColumns: SortableColumn<ActivityRow>[] = [
-    { key: "assignment_id", label: "Задание", value: (item) => item.assignment_id, render: (item) => <span className="font-semibold text-[#edf4ff]">{item.assignment_id}</span> },
-    { key: "submissions", label: "Ответов", value: (item) => item.submissions, render: (item) => <span className="text-[#a7b7d0]">{item.submissions}</span> },
-    { key: "completed", label: "Завершено", value: (item) => item.completed, render: (item) => <span className="text-[#a7b7d0]">{item.completed}</span> },
-    { key: "last_activity", label: "Последнее изменение", value: (item) => item.last_activity, render: (item) => <span className="text-[#a7b7d0]">{dateTime.format(new Date(item.last_activity))}</span> },
+  const tableActivities = activities.map((item) => ({
+    id: item.assignment_id,
+    assignment_id: item.assignment_id,
+    submissions: item.submissions,
+    completed: item.completed,
+    last_activity: dateTime.format(new Date(item.last_activity)),
+    last_activity_sort: item.last_activity,
+  }));
+  const activityColumns: SortableColumn[] = [
+    { key: "assignment_id", label: "Задание", style: "strong" },
+    { key: "submissions", label: "Ответов", style: "muted" },
+    { key: "completed", label: "Завершено", style: "muted" },
+    { key: "last_activity", sortKey: "last_activity_sort", label: "Последнее изменение", style: "muted" },
   ];
   const summary = { users: userCountResult.count ?? 0, joined_today: joinedTodayResult.count ?? 0, answers: answersResult.count ?? 0, completed: completedResult.count ?? 0 };
   const metrics = [
@@ -106,12 +125,12 @@ async function AdminDashboard() {
 
       <section className="mt-7 overflow-hidden rounded-2xl border border-[#344360] bg-[#10182c] shadow-[4px_4px_0_#030611]">
         <div className="border-b border-[#344360] p-5 sm:px-6"><h2 className="text-xl font-semibold text-[#edf4ff]">Пользователи</h2><p className="mt-1 text-sm text-[#a7b7d0]">Последние 20 аккаунтов из таблицы users.</p></div>
-        {users.length ? <SortableTable rows={users} columns={userColumns} rowKey={(account) => account.id} minWidth="min-w-[760px]" /> : <p className="p-6 text-sm text-[#a7b7d0]">Пользователей пока нет.</p>}
+        {tableUsers.length ? <SortableTable rows={tableUsers} columns={userColumns} rowKey="id" minWidth="min-w-[760px]" /> : <p className="p-6 text-sm text-[#a7b7d0]">Пользователей пока нет.</p>}
       </section>
 
       <section className="mt-6 overflow-hidden rounded-2xl border border-[#344360] bg-[#10182c] shadow-[4px_4px_0_#030611]">
         <div className="border-b border-[#344360] p-5 sm:px-6"><h2 className="text-xl font-semibold text-[#edf4ff]">Практическая активность</h2><p className="mt-1 text-sm text-[#a7b7d0]">Сводка по сохранённым ответам из таблицы user_progress.</p></div>
-        {activities.length ? <SortableTable rows={activities} columns={activityColumns} rowKey={(item) => item.assignment_id} minWidth="min-w-[620px]" /> : <p className="p-6 text-sm text-[#a7b7d0]">Сохранённых ответов пока нет.</p>}
+        {tableActivities.length ? <SortableTable rows={tableActivities} columns={activityColumns} rowKey="id" minWidth="min-w-[620px]" /> : <p className="p-6 text-sm text-[#a7b7d0]">Сохранённых ответов пока нет.</p>}
       </section>
     </div>
   );

@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PasswordInput } from "@/components/password-input";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const register = mode === "register";
@@ -22,11 +20,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       : { email: values.get("email"), password: values.get("password") };
     try {
       const response = await fetch(`/api/auth/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const data = await response.json() as { error?: string };
+      const data = await response.json() as { error?: string; user?: { role?: string } };
       if (!response.ok) throw new Error(data.error || "Не удалось выполнить запрос.");
-      window.dispatchEvent(new Event("mindloom-auth-change"));
-      router.push("/profile");
-      router.refresh();
+      window.location.assign(!register && data.user?.role === "admin" ? "/admin" : "/profile");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Сервер временно недоступен.");
     } finally {
