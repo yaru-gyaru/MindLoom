@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AppShell } from "@/components/app-shell";
 import { ProfileForm, type EditableProfile } from "@/components/profile-form";
-import { ensureSchema, getPool } from "@/lib/server/db";
+import { ensureSchema, getSupabase } from "@/lib/server/db";
 import { getSessionUser } from "@/lib/server/auth";
 
 async function ProfileContent() {
@@ -12,13 +12,10 @@ async function ProfileContent() {
   }
 
   await ensureSchema();
-  const result = await getPool().query<EditableProfile>(
-    `SELECT email, display_name, surname, bio, city, website,
-      to_char(birth_date, 'YYYY-MM-DD') AS birth_date, learning_goals, role
-     FROM users WHERE id = $1`,
-    [user.id],
-  );
-  const profile = result.rows[0];
+  const { data: profile, error } = await getSupabase().from("users")
+    .select("email, display_name, surname, bio, city, website, birth_date, learning_goals, role")
+    .eq("id", user.id).maybeSingle();
+  if (error) throw error;
   if (!profile) return <section className="rounded-2xl border border-[#344360] bg-[#10182c] p-8 text-[#a7b7d0]">Не удалось найти профиль аккаунта.</section>;
   return <ProfileForm initialProfile={profile} />;
 }

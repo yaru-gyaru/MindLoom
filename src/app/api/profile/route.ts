@@ -1,4 +1,4 @@
-import { ensureSchema, getPool } from "@/lib/server/db";
+import { ensureSchema, getSupabase } from "@/lib/server/db";
 import { getSessionUser, requireSameOrigin } from "@/lib/server/auth";
 
 type ProfileRow = {
@@ -14,8 +14,7 @@ type ProfileRow = {
   role: "user" | "admin";
 };
 
-const profileColumns = `id, email, display_name, surname, bio, city, website,
-  to_char(birth_date, 'YYYY-MM-DD') AS birth_date, learning_goals, role`;
+const profileColumns = "id, email, display_name, surname, bio, city, website, birth_date, learning_goals, role";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -23,9 +22,10 @@ export async function GET() {
 
   try {
     await ensureSchema();
-    const result = await getPool().query<ProfileRow>(`SELECT ${profileColumns} FROM users WHERE id = $1`, [user.id]);
-    if (!result.rows[0]) return Response.json({ error: "Аккаунт не найден." }, { status: 404 });
-    return Response.json({ profile: result.rows[0] }, { headers: { "Cache-Control": "no-store" } });
+    const { data: profile, error } = await getSupabase().from("users").select(profileColumns).eq("id", user.id).maybeSingle();
+    if (error) throw error;
+    if (!profile) return Response.json({ error: "Аккаунт не найден." }, { status: 404 });
+    return Response.json({ profile }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Profile load failed", error);
     return Response.json({ error: "Не удалось загрузить профиль." }, { status: 503 });
@@ -73,14 +73,13 @@ export async function PUT(request: Request) {
 
   try {
     await ensureSchema();
-    const result = await getPool().query<ProfileRow>(
-      `UPDATE users SET display_name = $2, surname = $3, bio = $4, city = $5,
-        website = $6, birth_date = $7, learning_goals = $8, updated_at = now()
-       WHERE id = $1 RETURNING ${profileColumns}`,
-      [user.id, displayName, surname, bio, city, website, birthDate || null, learningGoals],
-    );
-    if (!result.rows[0]) return Response.json({ error: "Аккаунт не найден." }, { status: 404 });
-    return Response.json({ profile: result.rows[0] }, { headers: { "Cache-Control": "no-store" } });
+    const { data: profile, error } = await getSupabase().from("users").update({
+      display_name: displayName, surname, bio, city, website, birth_date: birthDate || null,
+      learning_goals: learningGoals, updated_at: new Date().toISOString(),
+    }).eq("id", user.id).select(profileColumns).maybeSingle();
+    if (error) throw error;
+    if (!profile) return Response.json({ error: "Аккаунт не найден." }, { status: 404 });
+    return Response.json({ profile }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Profile save failed", error);
     return Response.json({ error: "Не удалось сохранить профиль." }, { status: 503 });

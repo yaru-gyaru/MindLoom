@@ -1,48 +1,81 @@
-import { Pool } from "pg";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const globalForPool = globalThis as typeof globalThis & { mindloomPool?: Pool; mindloomSchema?: Promise<void> };
+type UserRecord = {
+  id: string; email: string; display_name: string; surname: string; bio: string; city: string;
+  website: string; birth_date: string | null; learning_goals: string; password_hash: string;
+  role: "user" | "admin"; created_at: string; updated_at: string;
+};
+type ProgressRecord = {
+  user_id: string; assignment_id: string; answer: string; completed_at: string | null; updated_at: string;
+};
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+type CourseContentRecord = { id: string; content: Json; updated_by: string | null; created_at: string; updated_at: string };
+type Table<Row, Insert> = { Row: Row; Insert: Insert; Update: Partial<Row>; Relationships: [] };
+export type Database = {
+  public: {
+    Tables: {
+      users: Table<UserRecord, Partial<UserRecord> & Pick<UserRecord, "id" | "email" | "display_name" | "password_hash">>;
+      user_progress: Table<ProgressRecord, Partial<ProgressRecord> & Pick<ProgressRecord, "user_id" | "assignment_id">>;
+      course_content: Table<CourseContentRecord, Partial<CourseContentRecord> & Pick<CourseContentRecord, "id" | "content">>;
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
 
-export function getPool() {
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not configured");
-  globalForPool.mindloomPool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
-  return globalForPool.mindloomPool;
+function assertServerSecretKey(key: string) {
+  if (key.startsWith("sb_secret_")) return;
+  if (key.startsWith("eyJ")) {
+    try {
+      const role = JSON.parse(Buffer.from(key.split(".")[1] ?? "", "base64url").toString("utf8")).role;
+      if (role === "service_role") return;
+    } catch { /* Report the same safe configuration hint below. */ }
+  }
+  throw new Error("SUPABASE_SECRET_KEY must be a server secret key (sb_secret_ or service_role), not a publishable/anon key.");
+}
+
+const globalForSupabase = globalThis as typeof globalThis & {
+  mindloomSupabase?: SupabaseClient<Database>;
+  mindloomSupabaseSchema?: Promise<void>;
+};
+
+export function getSupabase() {
+  const url = process.env.SUPABASE_URL;
+  const secretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !secretKey) throw new Error("Supabase is not configured. Set SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local.");
+  assertServerSecretKey(secretKey);
+  globalForSupabase.mindloomSupabase ??= createClient<Database>(url, secretKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  return globalForSupabase.mindloomSupabase;
+}
+
+export function supabaseSetupHint(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  if (message.includes("SUPABASE_URL")) return "Укажите адрес проекта в SUPABASE_URL в файле .env.local и перезапустите сайт.";
+  if (message.includes("server secret key")) return "Укажите серверный Supabase Secret key (sb_secret_...) или service_role из Settings → API Keys. Publishable/anon key не подходит.";
+  if (message.includes("permission denied for table")) return "У ключа Supabase нет доступа к таблицам. Используйте серверный Secret/service_role key, а не anon key.";
+  if (message.includes("Supabase table")) return "Таблицы Supabase не найдены. Выполните supabase/schema.sql в SQL Editor проекта.";
+  return "Не удалось подключиться к Supabase. Проверьте SUPABASE_URL, SUPABASE_SECRET_KEY и настройки проекта.";
 }
 
 export async function ensureSchema() {
-  globalForPool.mindloomSchema ??= (async () => {
-    const pool = getPool();
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id uuid PRIMARY KEY,
-        email text NOT NULL UNIQUE,
-        display_name text NOT NULL,
-        surname text NOT NULL DEFAULT '',
-        bio text NOT NULL DEFAULT '',
-        city text NOT NULL DEFAULT '',
-        website text NOT NULL DEFAULT '',
-        birth_date date,
-        learning_goals text NOT NULL DEFAULT '',
-        password_hash text NOT NULL,
-        role text NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
-        created_at timestamptz NOT NULL DEFAULT now(),
-        updated_at timestamptz NOT NULL DEFAULT now()
-      );
-      CREATE TABLE IF NOT EXISTS user_progress (
-        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        assignment_id text NOT NULL,
-        answer text NOT NULL DEFAULT '',
-        completed_at timestamptz,
-        updated_at timestamptz NOT NULL DEFAULT now(),
-        PRIMARY KEY (user_id, assignment_id)
-      );
-      CREATE INDEX IF NOT EXISTS user_progress_user_updated_idx ON user_progress(user_id, updated_at DESC);
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS surname text NOT NULL DEFAULT '';
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS city text NOT NULL DEFAULT '';
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS website text NOT NULL DEFAULT '';
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS birth_date date;
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS learning_goals text NOT NULL DEFAULT '';
-    `);
-  })().catch((error) => { globalForPool.mindloomSchema = undefined; throw error; });
-  return globalForPool.mindloomSchema;
+  globalForSupabase.mindloomSupabaseSchema ??= (async () => {
+    const supabase = getSupabase();
+    for (const [table, column] of [["users", "id"], ["user_progress", "user_id"]] as const) {
+      const { error } = await supabase.from(table).select(column).limit(0);
+      if (error) throw new Error(`Supabase table "${table}" is unavailable. Run supabase/schema.sql in the Supabase SQL Editor. ${error.message}`);
+    }
+  })().catch((error) => {
+    globalForSupabase.mindloomSupabaseSchema = undefined;
+    throw error;
+  });
+  return globalForSupabase.mindloomSupabaseSchema;
+}
+
+export async function ensureCourseContentSchema() {
+  const { error } = await getSupabase().from("course_content").select("id").limit(0);
+  if (error) throw new Error(`Supabase table "course_content" is unavailable. Run supabase/course-content.sql in the Supabase SQL Editor. ${error.message}`);
 }

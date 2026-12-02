@@ -1,4 +1,4 @@
-import { ensureSchema, getPool } from "@/lib/server/db";
+import { ensureSchema, getSupabase } from "@/lib/server/db";
 import { getSessionUser, requireSameOrigin } from "@/lib/server/auth";
 
 const maxBodyLength = 18_000;
@@ -8,12 +8,12 @@ export async function GET() {
   if (!user) return Response.json({ error: "Войдите в аккаунт, чтобы загрузить прогресс." }, { status: 401 });
   try {
     await ensureSchema();
-    const result = await getPool().query<{ assignment_id: string; answer: string; completed_at: Date | null }>(
-      "SELECT assignment_id, answer, completed_at FROM user_progress WHERE user_id = $1 ORDER BY updated_at DESC", [user.id],
-    );
+    const { data: rows, error } = await getSupabase().from("user_progress")
+      .select("assignment_id, answer, completed_at").eq("user_id", user.id).order("updated_at", { ascending: false });
+    if (error) throw error;
     const answers: Record<string, string> = {};
     const completed: string[] = [];
-    for (const row of result.rows) {
+    for (const row of rows ?? []) {
       if (row.answer) answers[row.assignment_id] = row.answer;
       if (row.completed_at) completed.push(row.assignment_id);
     }
@@ -44,17 +44,22 @@ export async function POST(request: Request) {
     await ensureSchema();
     if (data.action === "answer") {
       if (typeof data.answer !== "string" || Buffer.byteLength(data.answer, "utf8") > 16_000) return Response.json({ error: "Некорректный ответ." }, { status: 400 });
-      await getPool().query(
-        "INSERT INTO user_progress (user_id, assignment_id, answer) VALUES ($1, $2, $3) ON CONFLICT (user_id, assignment_id) DO UPDATE SET answer = EXCLUDED.answer, updated_at = now()",
-        [user.id, assignmentId, data.answer],
-      );
+      const { error } = await getSupabase().from("user_progress").upsert({
+        user_id: user.id, assignment_id: assignmentId, answer: data.answer, updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id,assignment_id" });
+      if (error) throw error;
       return Response.json({ saved: true });
     }
     if (data.action === "complete") {
-      await getPool().query(
-        "INSERT INTO user_progress (user_id, assignment_id, completed_at) VALUES ($1, $2, now()) ON CONFLICT (user_id, assignment_id) DO UPDATE SET completed_at = COALESCE(user_progress.completed_at, now()), updated_at = now()",
-        [user.id, assignmentId],
-      );
+      const supabase = getSupabase();
+      const { data: existing, error: readError } = await supabase.from("user_progress")
+        .select("completed_at").eq("user_id", user.id).eq("assignment_id", assignmentId).maybeSingle();
+      if (readError) throw readError;
+      const now = new Date().toISOString();
+      const { error } = await supabase.from("user_progress").upsert({
+        user_id: user.id, assignment_id: assignmentId, completed_at: existing?.completed_at ?? now, updated_at: now,
+      }, { onConflict: "user_id,assignment_id" });
+      if (error) throw error;
       return Response.json({ saved: true });
     }
     return Response.json({ error: "Неизвестное действие." }, { status: 400 });

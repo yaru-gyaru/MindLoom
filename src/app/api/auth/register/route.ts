@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
-import { ensureSchema, getPool } from "@/lib/server/db";
+import { ensureSchema, getSupabase, supabaseSetupHint } from "@/lib/server/db";
 import { createSession, requireSameOrigin } from "@/lib/server/auth";
 
 export async function POST(request: Request) {
@@ -19,17 +19,16 @@ export async function POST(request: Request) {
     await ensureSchema();
     const id = randomUUID();
     const passwordHash = await hash(password, 12);
-    const result = await getPool().query<{ id: string; email: string; display_name: string; role: "user" | "admin" }>(
-      "INSERT INTO users (id, email, display_name, password_hash) VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING RETURNING id, email, display_name, role",
-      [id, email, displayName, passwordHash],
-    );
-    const user = result.rows[0];
-    if (!user) return Response.json({ error: "Аккаунт с такой почтой уже существует." }, { status: 409 });
+    const { data: user, error } = await getSupabase().from("users").insert({ id, email, display_name: displayName, password_hash: passwordHash })
+      .select("id, email, display_name, role").maybeSingle();
+    if (error?.code === "23505") return Response.json({ error: "Аккаунт с такой почтой уже существует." }, { status: 409 });
+    if (error) throw error;
+    if (!user) throw new Error("Supabase did not return the new account.");
     const sessionUser = { id: user.id, email: user.email, displayName: user.display_name, role: user.role };
     await createSession(sessionUser);
     return Response.json({ user: sessionUser }, { status: 201 });
   } catch (error) {
     console.error("Registration failed", error);
-    return Response.json({ error: "Регистрация временно недоступна. Проверьте подключение PostgreSQL." }, { status: 503 });
+    return Response.json({ error: supabaseSetupHint(error) }, { status: 503 });
   }
 }

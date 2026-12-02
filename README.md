@@ -4,16 +4,18 @@ MindLoom помогает составить план изучения любо�
 
 Документ ниже пересказывает техническое задание «AI Knowledge Graph Platform» как план разработки. Приложение построено на Next.js и Tailwind CSS. Backend включает PostgreSQL, регистрацию и вход с хешированием паролей, подписанные HTTP-only сессии и серверное сохранение практического прогресса. Генерация графов, почтовое подтверждение, восстановление пароля и другие функции из ТЗ остаются отдельными задачами.
 
-## Backend и локальный запуск
+## Supabase backend and local setup
 
-1. Для локальной разработки отдельная установка Docker не нужна: `npm run dev` запускает персистентный PostgreSQL-совместимый PGlite и Next.js вместе. Данные базы хранятся в `data/postgres/`.
-2. Скопируйте `.env.example` в `.env.local` и задайте случайный `AUTH_SECRET` длиной не менее 32 байт. `DATABASE_URL` для локального PGlite сервер передаст дочернему процессу.
-3. При первом API-запросе создаются таблицы `users` и `user_progress`.
-4. Создайте аккаунт на `/register`; войдите через `/login`. Практические ответы и завершения сохраняются в PostgreSQL и привязаны к подписанной серверной сессии.
+MindLoom stores accounts and profile details in Supabase `users`, practical progress in `user_progress`, and shared course edits in `course_content`. Course changes made by an administrator in the course editor are stored centrally and shown to all learners. The Next.js server accesses Supabase with its server-only secret key; the browser never receives that key.
 
-Для обычного PostgreSQL вместо PGlite можно запустить `docker compose up -d`, задать `DATABASE_URL` из `.env.example` и выполнить `npm run dev:next`. Для назначения администратора зарегистрируйте аккаунт, затем выполните в PostgreSQL: `UPDATE users SET role = 'admin' WHERE email = 'адрес@example.com';`. Роль читается из базы данных, а не из браузера.
+1. Create a Supabase project and copy its project URL and secret key into `.env.local` as `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. Keep the existing `AUTH_SECRET`.
+2. Open the Supabase SQL Editor, paste `supabase/schema.sql`, and run it once. This creates the account, progress, and shared course-content tables and enables row-level security. On an existing project, run `supabase/course-content.sql` to add only the shared course table.
+3. Start the app with `npm run dev`.
 
-API: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET/POST /api/progress`. Для production задайте надёжный `AUTH_SECRET`, защищённый managed PostgreSQL, TLS, резервные копии, подтверждение почты и ограничение частоты запросов. Сброс пароля и почтовая доставка пока не подключены.
+To move existing accounts and progress from the local Docker database, keep `DATABASE_URL` in `.env.local`, run the schema first, then run `npm run migrate:supabase`. The migration preserves account IDs, password hashes, roles, profile fields, and progress; it leaves the Docker database unchanged as a backup.
+
+The API routes use Supabase for registration, login lookup, profile updates, progress, and admin dashboard data. Do not put the Supabase secret key in a `NEXT_PUBLIC_` variable or browser code.
+
 
 ## Сценарий пользователя
 

@@ -52,6 +52,7 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
   const [expandedTopicIndex, setExpandedTopicIndex] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
+  const [saving, setSaving] = useState(false);
   const [topicToReveal, setTopicToReveal] = useState<number | null>(null);
   const topicRefs = useRef<Array<HTMLDivElement | null>>([]);
 
@@ -102,7 +103,7 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
     setExpandedTopicIndex((current) => current === null ? null : current === index ? Math.max(0, Math.min(index, topics.length - 2)) : current > index ? current - 1 : current);
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || !category.trim() || !description.trim()) { setError("Заполните название, категорию и описание курса."); return; }
     if (topics.some((topic) => !topic.title.trim() || !topic.summary.trim())) { setError("У каждой темы нужны название и краткое описание."); return; }
@@ -121,15 +122,25 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
     }));
     const config: CourseConfig = { title: title.trim(), category: category.trim(), description: description.trim(), tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean), topics: cleanTopics, completed: Math.min(existing?.completed ?? 0, cleanTopics.length - 1), stages: existing?.stages ?? [] };
     const id = existing?.id ?? "course-" + Date.now().toString(36);
+    setSaving(true);
     try {
+      const response = await fetch("/api/course-content", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, content: config }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Не удалось сохранить курс в общей базе.");
       saveCourse(id, config);
-    } catch {
-      setError("Не удалось сохранить курс в этом браузере. Возможно, закончилось место для сохранённых данных.");
-      return;
+      setError("");
+      setSavedMessage("Курс сохранён в Supabase и будет виден всем пользователям.");
+      if (!existing) router.replace(`/admin/courses/${encodeURIComponent(id)}/edit`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось сохранить курс в общей базе.");
+    } finally {
+      setSaving(false);
     }
-    setError("");
-    setSavedMessage("Курс сохранён. Можно продолжить редактирование.");
-    if (!existing) router.replace(`/admin/courses/${encodeURIComponent(id)}/edit`);
   }
 
   function addTopic() {
@@ -184,7 +195,7 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
     </section>
 
     {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}{savedMessage && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{savedMessage}</p>}
-    <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">Новый курс появится первым в списке. Изменения сохраняются в этом браузере.</p><div className="flex gap-2"><Link href="/admin" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Отмена</Link><button type="submit" className="rounded-xl bg-[#7166f6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6257e6]">Сохранить курс</button></div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">Правки содержания и кода сохраняются в общей базе и видны всем ученикам.</p><div className="flex gap-2"><Link href="/admin" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Отмена</Link><button type="submit" disabled={saving} className="rounded-xl bg-[#7166f6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6257e6] disabled:cursor-wait disabled:opacity-60">{saving ? "Сохраняем…" : "Сохранить курс"}</button></div></div>
   </form>;
 }
 

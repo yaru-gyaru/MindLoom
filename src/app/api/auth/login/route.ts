@@ -1,5 +1,5 @@
 import { compare } from "bcryptjs";
-import { ensureSchema, getPool } from "@/lib/server/db";
+import { ensureSchema, getSupabase, supabaseSetupHint } from "@/lib/server/db";
 import { createSession, requireSameOrigin } from "@/lib/server/auth";
 
 export async function POST(request: Request) {
@@ -13,16 +13,15 @@ export async function POST(request: Request) {
   if (email.length > 254 || password.length > 72 || !email || !password) return Response.json({ error: "Неверная почта или пароль." }, { status: 400 });
   try {
     await ensureSchema();
-    const result = await getPool().query<{ id: string; email: string; display_name: string; role: "user" | "admin"; password_hash: string }>(
-      "SELECT id, email, display_name, role, password_hash FROM users WHERE email = $1", [email],
-    );
-    const user = result.rows[0];
+    const { data: user, error } = await getSupabase().from("users")
+      .select("id, email, display_name, role, password_hash").eq("email", email).maybeSingle();
+    if (error) throw error;
     if (!user || !(await compare(password, user.password_hash))) return Response.json({ error: "Неверная почта или пароль." }, { status: 401 });
     const sessionUser = { id: user.id, email: user.email, displayName: user.display_name, role: user.role };
     await createSession(sessionUser);
     return Response.json({ user: sessionUser });
   } catch (error) {
     console.error("Login failed", error);
-    return Response.json({ error: "Вход временно недоступен. Проверьте подключение PostgreSQL." }, { status: 503 });
+    return Response.json({ error: supabaseSetupHint(error) }, { status: 503 });
   }
 }

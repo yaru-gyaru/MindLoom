@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
-import { ensureSchema, getPool } from "@/lib/server/db";
+import { ensureSchema, getSupabase } from "@/lib/server/db";
 
 const cookieName = "mindloom_session";
 const sessionDuration = 60 * 60 * 24 * 7;
@@ -33,10 +33,9 @@ export async function getSessionUser(): Promise<AuthUser | null> {
     const { payload } = await jwtVerify(token, secretKey(), { issuer: "mindloom" });
     if (!payload.sub) return null;
     await ensureSchema();
-    const result = await getPool().query<{ id: string; email: string; display_name: string; role: "user" | "admin" }>(
-      "SELECT id, email, display_name, role FROM users WHERE id = $1", [payload.sub],
-    );
-    const user = result.rows[0];
+    const { data: user, error } = await getSupabase().from("users")
+      .select("id, email, display_name, role").eq("id", payload.sub).maybeSingle();
+    if (error) throw error;
     return user ? { id: user.id, email: user.email, displayName: user.display_name, role: user.role } : null;
   } catch {
     return null;
