@@ -19,7 +19,8 @@ export function SortableTable({ rows, columns, rowKey, minWidth = "min-w-full" }
   rowKey: string;
   minWidth?: string;
 }) {
-  const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" }>({ key: columns[0]?.sortKey ?? columns[0]?.key ?? "", direction: "asc" });
+  const preferredSort = columns.find((column) => column.key === "name" || column.key === "user_name") ?? columns[0];
+  const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" }>({ key: preferredSort?.sortKey ?? preferredSort?.key ?? "", direction: "asc" });
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [filterColumn, setFilterColumn] = useState<string | null>(null);
 
@@ -79,7 +80,8 @@ export function SortableTable({ rows, columns, rowKey, minWidth = "min-w-full" }
             </span></td>;
           }
           const content = <span className="block truncate" title={String(value ?? "—")}>{String(value ?? "—")}</span>;
-          return <td key={column.key} className={`h-12 max-w-56 overflow-hidden whitespace-nowrap px-4 py-2 ${textStyle}`}>{profileHref && column.key === "name" ? <Link href={profileHref} className="block rounded hover:text-[#70e6ff]">{content}</Link> : content}</td>;
+          const profileName = column.key === "name" || column.key === "user_name";
+          return <td key={column.key} className={`h-12 max-w-56 overflow-hidden whitespace-nowrap px-4 py-2 ${textStyle}`}>{profileHref && profileName ? <Link href={profileHref} className="block rounded hover:text-[#70e6ff]">{content}</Link> : content}</td>;
         })}</tr>)}
         {!visibleRows.length && <tr><td colSpan={columns.length} className="px-5 py-8 text-center text-sm text-[#8091aa]">Подходящих строк нет.</td></tr>}
       </tbody>

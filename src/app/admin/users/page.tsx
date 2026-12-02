@@ -29,7 +29,7 @@ export default async function AdminUsersPage() {
     email: account.email,
     role: account.role === "admin" ? "Администратор" : "Пользователь",
     role_code: account.role,
-    is_banned: account.is_banned,
+    is_banned: String(account.is_banned),
     registration: dateTime.format(new Date(account.created_at)),
     registration_sort: account.created_at,
     answers: stats.get(account.id)?.answers ?? 0,
