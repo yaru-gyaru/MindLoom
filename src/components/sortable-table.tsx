@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 type CellValue = string | number | null;
@@ -9,68 +10,79 @@ export type SortableColumn = {
   label: string;
   sortKey?: string;
   style?: "strong" | "muted" | "role";
+  filter?: boolean;
 };
 
-export function SortableTable({
-  rows,
-  columns,
-  rowKey,
-  minWidth = "min-w-full",
-}: {
+export function SortableTable({ rows, columns, rowKey, minWidth = "min-w-full" }: {
   rows: SortableRow[];
   columns: SortableColumn[];
   rowKey: string;
   minWidth?: string;
 }) {
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" }>({ key: columns[0]?.sortKey ?? columns[0]?.key ?? "", direction: "asc" });
-  const [query, setQuery] = useState("");
-  const filtered = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("ru");
-    if (!normalizedQuery) return rows;
-    return rows.filter((row) => Object.values(row).some((value) => String(value ?? "").toLocaleLowerCase("ru").includes(normalizedQuery)));
-  }, [query, rows]);
-  const sorted = useMemo(() => {
-    const collator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
-    return [...filtered].sort((left, right) => {
-      const a = left[sort.key];
-      const b = right[sort.key];
-      const comparison = typeof a === "number" && typeof b === "number"
-        ? a - b
-        : collator.compare(String(a ?? ""), String(b ?? ""));
-      return sort.direction === "asc" ? comparison : -comparison;
-    });
-  }, [filtered, sort]);
-  const sortOptions = [{ key: rowKey, label: "ID" }, ...columns.map((column) => ({ key: column.sortKey ?? column.key, label: column.label }))]
-    .filter((option, index, all) => all.findIndex((candidate) => candidate.key === option.key) === index);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filterColumn, setFilterColumn] = useState<string | null>(null);
 
-  return <div className="grid gap-4 p-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:p-5">
-    <aside className="space-y-4 rounded-xl border border-[#263550] bg-[#0d1628] p-4" aria-label="Фильтр и сортировка таблицы">
-      <label className="block text-xs font-semibold uppercase tracking-wide text-[#a7b7d0]">Поиск по таблице<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ID, имя, почта…" className="mt-2 w-full rounded-lg border border-[#344360] bg-[#10182c] px-3 py-2.5 text-sm normal-case tracking-normal text-[#edf4ff] outline-none placeholder:text-[#71819a] focus:border-[#70e6ff]" /></label>
-      <label className="block text-xs font-semibold uppercase tracking-wide text-[#a7b7d0]">Сортировать по<select value={sort.key} onChange={(event) => setSort((current) => ({ ...current, key: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#344360] bg-[#10182c] px-3 py-2.5 text-sm normal-case tracking-normal text-[#edf4ff] outline-none focus:border-[#70e6ff]">{sortOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select></label>
-      <label className="block text-xs font-semibold uppercase tracking-wide text-[#a7b7d0]">Порядок<select value={sort.direction} onChange={(event) => setSort((current) => ({ ...current, direction: event.target.value as "asc" | "desc" }))} className="mt-2 w-full rounded-lg border border-[#344360] bg-[#10182c] px-3 py-2.5 text-sm normal-case tracking-normal text-[#edf4ff] outline-none focus:border-[#70e6ff]"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
-      <p className="text-xs text-[#8091aa]">Найдено строк: {sorted.length}</p>
-    </aside>
-    <div className="min-w-0 overflow-x-auto rounded-xl border border-[#263550]"><table className={`w-full ${minWidth} text-left text-sm`}>
+  const visibleRows = useMemo(() => {
+    const collator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
+    return rows.filter((row) => columns.every((column) => !filters[column.key] || String(row[column.key] ?? "") === filters[column.key]))
+      .sort((left, right) => {
+        const a = left[sort.key];
+        const b = right[sort.key];
+        const result = typeof a === "number" && typeof b === "number" ? a - b : collator.compare(String(a ?? ""), String(b ?? ""));
+        return sort.direction === "asc" ? result : -result;
+      });
+  }, [columns, filters, rows, sort]);
+
+  function selectSort(column: SortableColumn) {
+    const key = column.sortKey ?? column.key;
+    setSort((current) => current.key === key ? { key, direction: current.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" });
+  }
+
+  return <div className="w-full overflow-x-auto">
+    <table className={`w-full table-fixed ${minWidth} text-left text-sm`}>
       <thead className="bg-[#17223b] text-xs uppercase tracking-wider text-[#a7b7d0]"><tr>
-        {columns.map((column) => <th key={column.key} scope="col" className={`px-5 py-3 font-semibold ${column.key === rowKey || column.key.endsWith("_id") ? "w-32" : ""}`}>{column.label}</th>)}
+        {columns.map((column) => {
+          const filterValues = [...new Set(rows.map((row) => String(row[column.key] ?? "")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
+          const sortKey = column.sortKey ?? column.key;
+          const activeSort = sort.key === sortKey;
+          return <th key={column.key} scope="col" className={`relative whitespace-nowrap px-4 py-3 font-semibold ${column.key === rowKey || column.key.endsWith("_id") ? "w-36" : ""}`}>
+            <span className="inline-flex max-w-full items-center gap-1.5">
+              <button type="button" onClick={() => selectSort(column)} aria-label={`Сортировать по столбцу «${column.label}»`} className="truncate hover:text-[#70e6ff] focus-visible:outline-2 focus-visible:outline-[#70e6ff]">
+                {column.label}<span className="ml-1 text-[#70e6ff]">{activeSort ? (sort.direction === "asc" ? "↑" : "↓") : "↕"}</span>
+              </button>
+              {column.filter && filterValues.length > 0 && <button type="button" aria-label={`Фильтр: ${column.label}`} aria-expanded={filterColumn === column.key} onClick={() => setFilterColumn((current) => current === column.key ? null : column.key)} className={`rounded px-1 text-sm ${filters[column.key] ? "text-[#70e6ff]" : "text-[#8091aa] hover:text-white"}`}>▽</button>}
+            </span>
+            {filterColumn === column.key && <div className="absolute left-2 top-full z-20 mt-1 min-w-48 rounded-lg border border-[#344360] bg-[#10182c] p-2 normal-case tracking-normal shadow-xl">
+              <button type="button" onClick={() => { setFilters((current) => { const next = { ...current }; delete next[column.key]; return next; }); setFilterColumn(null); }} className="block w-full rounded px-2 py-1.5 text-left text-xs text-[#70e6ff] hover:bg-[#17223b]">Все значения</button>
+              {filterValues.map((value) => <button key={value} type="button" onClick={() => { setFilters((current) => ({ ...current, [column.key]: value })); setFilterColumn(null); }} className={`block w-full truncate rounded px-2 py-1.5 text-left text-xs hover:bg-[#17223b] ${filters[column.key] === value ? "text-[#70e6ff]" : "text-[#dbe5f5]"}`}>{value}</button>)}
+            </div>}
+          </th>;
+        })}
       </tr></thead>
-      <tbody className="divide-y divide-[#263550]">{sorted.map((row) => <tr key={String(row[rowKey] ?? "")} className="hover:bg-[#17223b]/60">
+      <tbody className="divide-y divide-[#263550]">{visibleRows.map((row) => <tr key={String(row[rowKey] ?? "")} className="h-12 hover:bg-[#17223b]/60">
         {columns.map((column) => {
           const value = row[column.key];
+          const profileHref = typeof row.profile_href === "string" ? row.profile_href : null;
           if (column.style === "role") {
             const isAdmin = row.role_code === "admin";
-            return <td key={column.key} className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${isAdmin ? "bg-[#332c50] text-[#c8baff]" : "bg-[#183443] text-[#8fe7f5]"}`}>{String(value ?? "—")}</span></td>;
+            const banned = row.is_banned === true || row.is_banned === "true";
+            return <td key={column.key} className="h-12 overflow-hidden px-4 py-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${banned ? "bg-rose-950/60 text-rose-200" : isAdmin ? "bg-[#332c50] text-[#c8baff]" : "bg-[#183443] text-[#8fe7f5]"}`}>{banned ? "Заблокирован" : String(value ?? "—")}</span></td>;
           }
-          const style = column.style === "strong" ? "font-semibold text-[#edf4ff]" : column.style === "muted" ? "text-[#a7b7d0]" : "text-[#edf4ff]";
+          const textStyle = column.style === "strong" ? "font-semibold text-[#edf4ff]" : column.style === "muted" ? "text-[#a7b7d0]" : "text-[#edf4ff]";
           const isId = column.key === rowKey || column.key.endsWith("_id");
           if (isId && typeof value === "string") {
-            const compactId = value.length > 16 ? `${value.slice(0, 8)}...${value.slice(-4)}` : value;
-            return <td key={column.key} className="whitespace-nowrap px-5 py-4"><button type="button" title={`${value} (click to copy)`} aria-label={`Copy ID ${value}`} onClick={() => void navigator.clipboard?.writeText(value)} className="rounded font-mono text-xs text-[#a7b7d0] hover:text-[#70e6ff] focus-visible:outline-2 focus-visible:outline-[#70e6ff]">{compactId}</button></td>;
+            const compactId = value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value;
+            return <td key={column.key} className="h-12 max-w-36 overflow-hidden px-4 py-2"><span className="flex items-center gap-2">
+              {profileHref ? <Link href={profileHref} title={value} className="block max-w-full truncate whitespace-nowrap font-mono text-xs text-[#a7b7d0] hover:text-[#70e6ff]">{compactId}</Link> : <span title={value} className="block max-w-full truncate whitespace-nowrap font-mono text-xs text-[#a7b7d0]">{compactId}</span>}
+              <button type="button" title="Копировать полный ID" aria-label={`Копировать ID ${value}`} onClick={() => void navigator.clipboard?.writeText(value)} className="shrink-0 text-[#71819a] hover:text-[#70e6ff]">⧉</button>
+            </span></td>;
           }
-          return <td key={column.key} className={`px-5 py-4 ${style}`}>{String(value ?? "-")}</td>;
+          const content = <span className="block truncate" title={String(value ?? "—")}>{String(value ?? "—")}</span>;
+          return <td key={column.key} className={`h-12 max-w-56 overflow-hidden whitespace-nowrap px-4 py-2 ${textStyle}`}>{profileHref && column.key === "name" ? <Link href={profileHref} className="block rounded hover:text-[#70e6ff]">{content}</Link> : content}</td>;
         })}</tr>)}
-        {!sorted.length && <tr><td colSpan={columns.length} className="px-5 py-8 text-center text-sm text-[#8091aa]">Подходящих строк нет.</td></tr>}
+        {!visibleRows.length && <tr><td colSpan={columns.length} className="px-5 py-8 text-center text-sm text-[#8091aa]">Подходящих строк нет.</td></tr>}
       </tbody>
-    </table></div>
+    </table>
   </div>;
 }

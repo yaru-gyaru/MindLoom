@@ -14,9 +14,10 @@ export async function POST(request: Request) {
   try {
     await ensureSchema();
     const { data: user, error } = await getSupabase().from("users")
-      .select("id, email, display_name, role, password_hash").eq("email", email).maybeSingle();
+      .select("id, email, display_name, role, password_hash, is_banned").eq("email", email).maybeSingle();
     if (error) throw error;
     if (!user || !(await compare(password, user.password_hash))) return Response.json({ error: "Неверная почта или пароль." }, { status: 401 });
+    if (user.is_banned) return Response.json({ error: "Этот аккаунт заблокирован. Обратитесь к администратору сайта." }, { status: 403 });
     const sessionUser = { id: user.id, email: user.email, displayName: user.display_name, role: user.role };
     await createSession(sessionUser);
     return Response.json({ user: sessionUser });

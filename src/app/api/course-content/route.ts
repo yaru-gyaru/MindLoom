@@ -1,5 +1,5 @@
 import { getSessionUser, requireSameOrigin } from "@/lib/server/auth";
-import { ensureCourseContentSchema, getSupabase, type Json } from "@/lib/server/db";
+import { ensureCourseContentHistorySchema, ensureCourseContentSchema, getSupabase, type Json } from "@/lib/server/db";
 
 function isCourseContent(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -47,6 +47,7 @@ export async function PUT(request: Request) {
 
   try {
     await ensureCourseContentSchema();
+    await ensureCourseContentHistorySchema();
     const now = new Date().toISOString();
     const { data, error } = await getSupabase().from("course_content").upsert({
       id, content: input.content as Json, updated_by: user.id, updated_at: now,

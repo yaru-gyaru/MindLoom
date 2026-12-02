@@ -3,13 +3,14 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 type UserRecord = {
   id: string; email: string; display_name: string; surname: string; bio: string; city: string;
   website: string; birth_date: string | null; learning_goals: string; password_hash: string;
-  role: "user" | "admin"; created_at: string; updated_at: string;
+  role: "user" | "admin"; is_banned: boolean; banned_at: string | null; banned_by: string | null; created_at: string; updated_at: string;
 };
 type ProgressRecord = {
   user_id: string; assignment_id: string; answer: string; completed_at: string | null; updated_at: string;
 };
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 type CourseContentRecord = { id: string; content: Json; updated_by: string | null; created_at: string; updated_at: string };
+type CourseContentHistoryRecord = { id: number; course_id: string; course_title: string; change_type: "created" | "updated"; content: Json; changed_by: string | null; changed_at: string };
 type PasswordResetRecord = { token_hash: string; user_id: string; expires_at: string; used_at: string | null; created_at: string };
 type Table<Row, Insert> = { Row: Row; Insert: Insert; Update: Partial<Row>; Relationships: [] };
 export type Database = {
@@ -18,6 +19,7 @@ export type Database = {
       users: Table<UserRecord, Partial<UserRecord> & Pick<UserRecord, "id" | "email" | "display_name" | "password_hash">>;
       user_progress: Table<ProgressRecord, Partial<ProgressRecord> & Pick<ProgressRecord, "user_id" | "assignment_id">>;
       course_content: Table<CourseContentRecord, Partial<CourseContentRecord> & Pick<CourseContentRecord, "id" | "content">>;
+      course_content_history: Table<CourseContentHistoryRecord, Partial<CourseContentHistoryRecord> & Pick<CourseContentHistoryRecord, "course_id" | "course_title" | "change_type" | "content">>;
       password_reset_tokens: Table<PasswordResetRecord, Pick<PasswordResetRecord, "token_hash" | "user_id" | "expires_at"> & Partial<PasswordResetRecord>>;
     };
     Views: Record<string, never>;
@@ -80,6 +82,11 @@ export async function ensureSchema() {
 export async function ensureCourseContentSchema() {
   const { error } = await getSupabase().from("course_content").select("id").limit(0);
   if (error) throw new Error(`Supabase table "course_content" is unavailable. Run supabase/course-content.sql in the Supabase SQL Editor. ${error.message}`);
+}
+
+export async function ensureCourseContentHistorySchema() {
+  const { error } = await getSupabase().from("course_content_history").select("id").limit(0);
+  if (error) throw new Error(`Supabase table "course_content_history" is unavailable. Run supabase/course-content.sql in the Supabase SQL Editor. ${error.message}`);
 }
 
 export async function ensurePasswordResetSchema() {

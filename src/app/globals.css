@@ -127,6 +127,11 @@ button, a { transition: background-color 140ms ease, border-color 140ms ease, co
 .site-shell [class*="text-[#7166f6]"], .site-shell [class*="text-[#6258f4]"], .site-shell [class*="text-[#5147d7]"], .site-shell [class*="text-[#6257e6]"], .site-shell [class*="text-[#70e6ff]"], .learn-page [class*="text-[#70e6ff]"] { color: var(--cyan) !important; }
 .site-shell [class*="border-slate-200"], .site-shell [class*="border-slate-100"], .learn-page [class*="border-slate-200"] { border-color: #293b78 !important; }
 .site-shell [class*="bg-white"], .site-shell [class*="bg-slate-50"], .site-shell [class*="bg-slate-100"], .learn-page [class*="bg-white"] { background-color: #101a3b !important; }
+.site-shell [class*="bg-[#f8f9fc]"], .site-shell [class*="bg-[#fafbfe]"], .site-shell [class*="bg-[#faf8fc]"],
+.site-shell [class*="bg-[#f5f7fb]"], .learn-page [class*="bg-[#f8f9fc]"], .learn-page [class*="bg-[#fafbfe]"] {
+  background-color: #101a3b !important;
+  color: var(--ink) !important;
+}
 .site-shell input:not([type="color"]), .site-shell select, .site-shell textarea, .learn-page input:not([type="color"]), .learn-page select, .learn-page textarea {
   border-color: #344778 !important;
   border-radius: 6px !important;

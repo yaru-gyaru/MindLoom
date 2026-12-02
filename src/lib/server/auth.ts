@@ -34,8 +34,12 @@ export async function getSessionUser(): Promise<AuthUser | null> {
     if (!payload.sub) return null;
     await ensureSchema();
     const { data: user, error } = await getSupabase().from("users")
-      .select("id, email, display_name, role").eq("id", payload.sub).maybeSingle();
+      .select("id, email, display_name, role, is_banned").eq("id", payload.sub).maybeSingle();
     if (error) throw error;
+    if (user?.is_banned) {
+      await clearSession();
+      return null;
+    }
     return user ? { id: user.id, email: user.email, displayName: user.display_name, role: user.role } : null;
   } catch {
     return null;
