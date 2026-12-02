@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { PasswordInput } from "@/components/password-input";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
@@ -37,7 +38,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     <form onSubmit={submit} className="mt-7 space-y-4">
       {register && <label className="block text-sm font-semibold">Имя<input name="displayName" required minLength={2} maxLength={60} autoComplete="name" className="mt-2 w-full rounded-xl border border-[#40516d] bg-[#0a1322] px-4 py-3 text-white outline-none focus:border-[#70e6ff]" /></label>}
       <label className="block text-sm font-semibold">Электронная почта<input name="email" type="email" required maxLength={254} autoComplete="email" className="mt-2 w-full rounded-xl border border-[#40516d] bg-[#0a1322] px-4 py-3 text-white outline-none focus:border-[#70e6ff]" /></label>
-      <label className="block text-sm font-semibold">Пароль<input name="password" type="password" required minLength={register ? 8 : 1} maxLength={72} autoComplete={register ? "new-password" : "current-password"} className="mt-2 w-full rounded-xl border border-[#40516d] bg-[#0a1322] px-4 py-3 text-white outline-none focus:border-[#70e6ff]" />{register && <span className="mt-1 block text-xs font-normal text-slate-400">Не менее 8 символов</span>}</label>
+      <label className="block text-sm font-semibold">Пароль<PasswordInput name="password" required minLength={register ? 8 : 1} maxLength={72} autoComplete={register ? "new-password" : "current-password"} className="mt-2 w-full rounded-xl border border-[#40516d] bg-[#0a1322] px-4 py-3 text-white outline-none focus:border-[#70e6ff]" />{register && <span className="mt-1 block text-xs font-normal text-slate-400">Не менее 8 символов</span>}</label>
       {!register && <div className="-mt-2 text-right"><Link href="/forgot-password" className="text-sm font-semibold text-[#70e6ff] hover:underline">Забыли пароль?</Link></div>}
       {error && <p role="alert" className="rounded-xl border border-rose-400/40 bg-rose-950/40 p-3 text-sm text-rose-200">{error}</p>}
       <button disabled={busy} className="w-full rounded-xl bg-[#6651ac] px-4 py-3 font-bold text-white transition hover:bg-[#7863c2] disabled:opacity-60">{busy ? "Подождите…" : register ? "Зарегистрироваться" : "Войти"}</button>
