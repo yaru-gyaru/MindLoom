@@ -11,11 +11,12 @@ type Section = "home" | "my-courses" | "catalog" | "roadmap" | "review" | "resul
 const nav = [
   { href: "/", label: "Обзор", icon: "grid", id: "home" },
   { href: "/my-courses", label: "Мои курсы", icon: "book", id: "my-courses" },
-  { href: "/catalog", label: "Каталог курсов", icon: "layers", id: "catalog" },
+  { href: "/catalog", label: "Каталог курсов", icon: "search", id: "catalog" },
   { href: "/roadmap", label: "Карта знаний", icon: "map", id: "roadmap" },
-  { href: "/review", label: "Повторение", icon: "layers", id: "review" },
+  { href: "/review", label: "Повторение", icon: "flame", id: "review" },
   { href: "/results", label: "Результаты", icon: "target", id: "results" },
   { href: "/admin", label: "Админ-панель", icon: "sliders", id: "admin" },
+  { href: "/profile", label: "Профиль", icon: "user", id: "profile" },
 ] as const;
 
 type DemoRole = "user" | "guest" | "admin";
@@ -99,54 +100,27 @@ export function AppShell({ active, children }: { active: Section; children: Reac
   }
 
   return (
-    <div className="site-shell min-h-screen bg-[#f5f7fb] text-slate-900 lg:flex">
-      <aside className="site-sidebar hidden w-[264px] shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
-        <Link href="/" className="flex h-23 items-center gap-3 px-7" aria-label="MindLoom — на главную">
-          <span className="site-brand-mark flex size-10 items-center justify-center rounded-[14px] bg-[#6258f4] text-white shadow-[0_9px_20px_rgba(98,88,244,0.25)]"><PixelMark /></span>
-          <span className="site-brand-word text-xl font-bold tracking-[-0.05em]">mind<span className="text-[#6258f4]">loom</span></span>
+    <div className="site-shell min-h-screen text-slate-100">
+      <header className="site-topbar">
+        <Link href="/" className="site-brand" aria-label="MindLoom — на главную">
+          <span className="site-brand-mark"><PixelMark /></span>
+          <span className="site-brand-word">mind<span>loom</span></span>
         </Link>
-        <div className="px-4 pt-8">
-          <p className="px-3 text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Рабочее пространство</p>
-          <nav aria-label="Основная навигация" className="mt-4 space-y-1">
-            {visibleNav.map((item) => (
-              <Link key={item.id} href={item.href} aria-current={active === item.id ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6258f4] ${active === item.id ? "bg-[#f0efff] text-[#5147d7]" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
-                <Icon name={item.icon} size={19} />{item.label}
-              </Link>
-            ))}
-            {auth.user && <Link href="/profile" aria-current={active === "profile" ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6258f4] ${active === "profile" ? "bg-[#f0efff] text-[#5147d7]" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}><Icon name="more" size={19} />Профиль</Link>}
-          </nav>
-        </div>
-        <div className="mt-auto p-4">
-          <div className="relative overflow-hidden rounded-2xl bg-[#171b38] p-5 text-white">
-            <div className="absolute -right-5 -top-5 size-25 rounded-full border border-white/10" />
-            <div className="absolute -right-1 top-3 size-16 rounded-full border border-white/10" />
-            <span className="flex size-9 items-center justify-center rounded-xl bg-white/10 text-[#b8b3ff]"><Icon name="sparkles" size={19} /></span>
-            <p className="mt-4 text-sm font-semibold">Знания складываются в картину</p>
-            <p className="mt-2 text-sm leading-6 text-slate-200">Исследуйте темы и связи между ними в одном месте.</p>
-          </div>
-          <div className="relative mt-5">
-            <button type="button" onClick={() => setAccountOpen(!accountOpen)} aria-label={`Аккаунт: ${accountName}`} aria-expanded={accountOpen} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-slate-50"><span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#e3d8fb] text-xs font-bold text-[#6258a3]">{initials}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{accountName}</span><span className="block text-xs text-slate-600">{auth.user?.role === "admin" ? "Администратор" : auth.user ? "Аккаунт MindLoom" : "Не выполнен вход"}</span></span><Icon name="more" size={17} className="text-slate-500" /></button>
-            {accountOpen && <div className="absolute bottom-[calc(100%+8px)] left-0 z-30 w-full"><AccountMenu user={auth.user} onLogout={logout} /></div>}
-          </div>
-        </div>
-      </aside>
-
-      <div className="min-w-0 flex-1">
-        <header className="site-topbar flex h-20 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 sm:px-8 lg:px-10">
-          <Link href="/" className="flex items-center gap-2 lg:hidden" aria-label="MindLoom — на главную">
-            <span className="site-brand-mark flex size-8 items-center justify-center rounded-xl bg-[#6258f4] text-white"><PixelMark /></span>
-            <span className="site-brand-word font-bold tracking-[-0.05em]">mind<span className="text-[#6258f4]">loom</span></span>
-          </Link>
-          <div className="ml-auto flex items-center gap-3 sm:gap-5">
-            <NotificationCenter enabled={Boolean(auth.user)} />
-            <div className="relative"><button type="button" onClick={() => setAccountOpen(!accountOpen)} aria-label={`Аккаунт: ${accountName}`} aria-expanded={accountOpen} className="flex size-10 items-center justify-center rounded-[4px] border border-[#394967] bg-[#17223b] text-xs font-bold text-[#9feaff] hover:border-[#70e6ff]">{initials}</button>{accountOpen && <div className="absolute right-0 top-11 z-30 w-60"><AccountMenu user={auth.user} onLogout={logout} /></div>}</div>
-          </div>
-        </header>
-        <nav aria-label="Мобильная навигация" className="site-mobile-nav flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
-          {visibleNav.map((item) => <Link key={item.id} href={item.href} aria-current={active === item.id ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6258f4] ${active === item.id ? "bg-[#f0efff] text-[#5147d7]" : "text-slate-600"}`}>{item.label}</Link>)}
-          {auth.user && <Link href="/profile" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6258f4]">Профиль</Link>}
+        <nav aria-label="Основная навигация" className="site-main-nav">
+          {visibleNav.map((item) => <Link key={item.id} href={item.href} aria-current={active === item.id ? "page" : undefined} className="site-nav-link">
+            <Icon name={item.icon} size={17} /><span>{item.label}</span>
+          </Link>)}
         </nav>
-        <div className="site-content mx-auto max-w-[1500px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">{!auth.loaded ? <div className="mx-auto max-w-xl rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-center text-[#a7b7d0]">Проверяем вход в аккаунт…</div> : canViewSection(role, active) ? children : <div className="mx-auto max-w-xl rounded-[24px] border border-[#344360] bg-[#10182c] p-7 text-center shadow-[4px_4px_0_#030611] sm:p-10"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#17223b] text-[#70e6ff]"><Icon name="lock" size={23} /></span><h1 className="mt-5 text-2xl font-bold text-[#edf4ff]">Раздел недоступен</h1><p className="mt-3 text-sm leading-6 text-[#a7b7d0]">{role === "admin" ? "Администраторская учётная запись предназначена для управления платформой. Учебные курсы и прогресс доступны в пользовательском аккаунте." : "Войдите в аккаунт, чтобы открыть этот раздел."}</p><div className="mt-6 flex flex-wrap justify-center gap-3">{role === "admin" ? <><Link href="/admin" className="rounded-xl bg-[#087f9a] px-4 py-2.5 text-sm font-semibold text-white">Админ-панель</Link><Link href="/profile" className="rounded-xl border border-[#344360] px-4 py-2.5 text-sm font-semibold text-[#cbd5e1]">Профиль</Link></> : <><Link href="/login" className="rounded-xl bg-[#7166f6] px-4 py-2.5 text-sm font-semibold text-white">Войти</Link><Link href="/register" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Создать аккаунт</Link></>}</div></div>}</div>
+        <div className="site-topbar-tools">
+          <NotificationCenter enabled={Boolean(auth.user)} />
+          <div className="relative">
+            <button type="button" onClick={() => setAccountOpen(!accountOpen)} aria-label={`Аккаунт: ${accountName}`} aria-expanded={accountOpen} className="site-account-button">{initials}</button>
+            {accountOpen && <div className="absolute right-0 top-12 z-30 w-60"><AccountMenu user={auth.user} onLogout={logout} /></div>}
+          </div>
+        </div>
+      </header>
+      <div id="main-content" className="site-content">
+        {!auth.loaded ? <div className="mx-auto max-w-xl rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-center text-[#a7b7d0]">Проверяем вход в аккаунт…</div> : canViewSection(role, active) ? children : <div className="mx-auto max-w-xl rounded-[24px] border border-[#344360] bg-[#10182c] p-7 text-center shadow-[4px_4px_0_#030611] sm:p-10"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#17223b] text-[#70e6ff]"><Icon name="lock" size={23} /></span><h1 className="mt-5 text-2xl font-bold text-[#edf4ff]">Раздел недоступен</h1><p className="mt-3 text-sm leading-6 text-[#a7b7d0]">{role === "admin" ? "Администраторская учётная запись предназначена для управления платформой. Учебные курсы и прогресс доступны в пользовательском аккаунте." : "Войдите в аккаунт, чтобы открыть этот раздел."}</p><div className="mt-6 flex flex-wrap justify-center gap-3">{role === "admin" ? <><Link href="/admin" className="rounded-xl bg-[#087f9a] px-4 py-2.5 text-sm font-semibold text-white">Админ-панель</Link><Link href="/profile" className="rounded-xl border border-[#344360] px-4 py-2.5 text-sm font-semibold text-[#cbd5e1]">Профиль</Link></> : <><Link href="/login" className="rounded-xl bg-[#7166f6] px-4 py-2.5 text-sm font-semibold text-white">Войти</Link><Link href="/register" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Создать аккаунт</Link></>}</div></div>}
       </div>
     </div>
   );

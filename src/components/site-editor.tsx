@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AppShell } from "@/components/app-shell";
+import { AdminLayout } from "@/components/admin-layout";
 import { saveSite, useClientReady, useSiteCatalog, type SiteEntry, type SiteSection } from "@/lib/local-content";
 
 function SiteForm({ existing }: { existing?: SiteEntry }) {
@@ -44,5 +44,5 @@ export function SiteEditor({ siteId }: { siteId?: string }) {
   const sites = useSiteCatalog();
   const ready = useClientReady();
   const existing = siteId ? sites.find((site) => site.id === siteId) : undefined;
-  return <AppShell active="admin"><div className="mb-6"><Link href="/admin/sites" className="text-sm font-semibold text-[#7166f6]">← К страницам</Link><h1 className="mt-3 text-3xl font-bold">{siteId ? "Редактировать страницу" : "Создать страницу"}</h1><p className="mt-2 text-sm text-slate-500">Отдельная страница внутри MindLoom с собственным адресом.</p></div>{siteId && !existing ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{ready ? "Страница не найдена." : "Загрузка страницы…"}</div> : <SiteForm key={`${existing?.id ?? "new"}-${existing?.updatedAt ?? 0}`} existing={existing} />}</AppShell>;
+  return <AdminLayout active="/admin/sites"><div className="mb-6"><Link href="/admin/sites" className="text-sm font-semibold text-[#71dfdb]">← К страницам</Link><h1 className="mt-3 text-3xl font-bold">{siteId ? "Редактировать страницу" : "Создать страницу"}</h1><p className="mt-2 text-sm text-slate-400">Отдельная страница внутри MindLoom с собственным адресом.</p></div>{siteId && !existing ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{ready ? "Страница не найдена." : "Загрузка страницы…"}</div> : <SiteForm key={`${existing?.id ?? "new"}-${existing?.updatedAt ?? 0}`} existing={existing} />}</AdminLayout>;
 }
