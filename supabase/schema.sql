@@ -42,6 +42,42 @@ create table if not exists public.user_progress (
 create index if not exists user_progress_user_updated_idx
   on public.user_progress(user_id, updated_at desc);
 
+-- Admin analytics are views over the live account and learning records.
+create or replace view public.admin_learning_overview as
+select
+  count(distinct user_id) filter (where btrim(answer) <> '' and updated_at >= now() - interval '7 days')::integer as active_learners_7d,
+  count(distinct user_id) filter (where btrim(answer) <> '' and updated_at >= now() - interval '30 days')::integer as active_learners_30d,
+  count(*) filter (where btrim(answer) <> '')::integer as saved_answers,
+  count(*) filter (where btrim(answer) <> '' and completed_at is not null)::integer as completed_answers,
+  coalesce(round(100.0 * count(*) filter (where btrim(answer) <> '' and completed_at is not null)
+    / nullif(count(*) filter (where btrim(answer) <> ''), 0), 1), 0)::numeric as completion_rate
+from public.user_progress;
+
+create or replace view public.admin_weekly_registrations as
+with weeks as (
+  select generate_series(date_trunc('week', now()) - interval '11 weeks', date_trunc('week', now()), interval '1 week') as week_start
+)
+select weeks.week_start, count(users.id)::integer as registrations
+from weeks left join public.users users
+  on users.created_at >= weeks.week_start and users.created_at < weeks.week_start + interval '1 week'
+group by weeks.week_start order by weeks.week_start;
+
+create or replace view public.admin_course_activity as
+select split_part(assignment_id, ':', 1) as course_id,
+  count(distinct user_id) filter (where btrim(answer) <> '')::integer as learners,
+  count(*) filter (where btrim(answer) <> '')::integer as saved_answers,
+  count(*) filter (where btrim(answer) <> '' and completed_at is not null)::integer as completed_answers
+from public.user_progress group by split_part(assignment_id, ':', 1);
+
+create or replace view public.admin_topic_activity as
+select split_part(assignment_id, ':', 1) as course_id,
+  nullif(split_part(assignment_id, ':', 2), '')::integer as topic_number,
+  count(distinct user_id) filter (where btrim(answer) <> '')::integer as learners,
+  count(*) filter (where btrim(answer) <> '')::integer as saved_answers,
+  count(*) filter (where btrim(answer) <> '' and completed_at is not null)::integer as completed_answers
+from public.user_progress
+group by split_part(assignment_id, ':', 1), nullif(split_part(assignment_id, ':', 2), '')::integer;
+
 create table if not exists public.password_reset_tokens (
   token_hash text primary key,
   user_id uuid not null references public.users(id) on delete cascade,
@@ -75,6 +111,43 @@ create table if not exists public.course_content_history (
 
 create index if not exists course_content_history_course_changed_idx
   on public.course_content_history(course_id, changed_at desc);
+
+-- Quiz attempts, per-user learning activity, and notifications.
+create table if not exists public.quiz_results (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users(id) on delete cascade,
+  course_id text not null,
+  answers jsonb not null,
+  correct_count integer not null check (correct_count >= 0),
+  question_count integer not null check (question_count > 0 and correct_count <= question_count),
+  score_percent numeric(5,2) not null check (score_percent >= 0 and score_percent <= 100),
+  completed_at timestamptz not null default now()
+);
+create index if not exists quiz_results_user_course_completed_idx on public.quiz_results(user_id, course_id, completed_at desc);
+
+create table if not exists public.learning_activity (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.users(id) on delete cascade,
+  activity_type text not null check (activity_type in ('lesson_opened', 'practice_saved', 'lesson_completed', 'quiz_started', 'quiz_completed')),
+  course_id text,
+  topic_number integer check (topic_number is null or topic_number > 0),
+  metadata jsonb not null default '{}'::jsonb,
+  occurred_at timestamptz not null default now()
+);
+create index if not exists learning_activity_user_occurred_idx on public.learning_activity(user_id, occurred_at desc);
+create index if not exists learning_activity_course_occurred_idx on public.learning_activity(course_id, occurred_at desc);
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users(id) on delete cascade,
+  type text not null,
+  title text not null,
+  message text not null default '',
+  href text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists notifications_user_read_created_idx on public.notifications(user_id, read_at, created_at desc);
 
 create or replace function public.record_course_content_history()
 returns trigger
@@ -111,9 +184,16 @@ alter table public.user_progress enable row level security;
 alter table public.course_content enable row level security;
 alter table public.course_content_history enable row level security;
 alter table public.password_reset_tokens enable row level security;
+alter table public.quiz_results enable row level security;
+alter table public.learning_activity enable row level security;
+alter table public.notifications enable row level security;
 
-revoke all on table public.users, public.user_progress, public.course_content, public.course_content_history, public.password_reset_tokens from anon, authenticated;
+revoke all on table public.users, public.user_progress, public.course_content, public.course_content_history, public.password_reset_tokens, public.quiz_results, public.learning_activity, public.notifications from anon, authenticated;
+revoke all on public.admin_learning_overview, public.admin_weekly_registrations, public.admin_course_activity, public.admin_topic_activity from public, anon, authenticated;
 grant select, insert, update, delete on table public.users, public.user_progress, public.course_content, public.course_content_history, public.password_reset_tokens to service_role;
+grant select, insert, update, delete on table public.quiz_results, public.learning_activity, public.notifications to service_role;
+grant select on public.admin_learning_overview, public.admin_weekly_registrations, public.admin_course_activity, public.admin_topic_activity to service_role;
 grant usage, select on sequence public.course_content_history_id_seq to service_role;
+grant usage, select on sequence public.learning_activity_id_seq to service_role;
 
 notify pgrst, 'reload schema';

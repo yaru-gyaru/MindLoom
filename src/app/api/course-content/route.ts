@@ -1,5 +1,5 @@
 import { getSessionUser, requireSameOrigin } from "@/lib/server/auth";
-import { ensureCourseContentHistorySchema, ensureCourseContentSchema, getSupabase, type Json } from "@/lib/server/db";
+import { ensureCourseContentHistorySchema, ensureCourseContentSchema, ensureLearningRecordsSchema, ensureSchema, getSupabase, type Json } from "@/lib/server/db";
 
 function isCourseContent(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -53,6 +53,22 @@ export async function PUT(request: Request) {
       id, content: input.content as Json, updated_by: user.id, updated_at: now,
     }, { onConflict: "id" }).select("id, content, updated_at").single();
     if (error) throw error;
+    try {
+      await ensureSchema();
+      await ensureLearningRecordsSchema();
+      const { data: recipients, error: recipientsError } = await getSupabase().from("users").select("id").eq("role", "user").neq("id", user.id);
+      if (recipientsError) throw recipientsError;
+      if (recipients?.length) {
+        const title = typeof (input.content as Record<string, unknown>).title === "string" ? (input.content as Record<string, unknown>).title as string : id;
+        const { error: notificationError } = await getSupabase().from("notifications").insert(recipients.map((recipient) => ({
+          user_id: recipient.id, type: "course_updated", title: "Обновлён курс", message: `В курсе «${title}» появилось новое содержание.`, href: `/roadmap/${encodeURIComponent(id)}`,
+        })));
+        if (notificationError) throw notificationError;
+      }
+    } catch (notificationError) {
+      // A notification delivery issue must not undo the saved course content.
+      console.error("Course update notifications failed", notificationError);
+    }
     return Response.json({ course: data }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Course content save failed", error);

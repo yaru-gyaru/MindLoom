@@ -1,4 +1,4 @@
-import { ensureSchema, getSupabase, supabaseSetupHint } from "@/lib/server/db";
+import { ensureLearningRecordsSchema, ensureSchema, getSupabase, supabaseSetupHint } from "@/lib/server/db";
 import { getSessionUser, requireSameOrigin } from "@/lib/server/auth";
 
 const maxBodyLength = 18_000;
@@ -44,9 +44,22 @@ export async function POST(request: Request) {
   if (!/^[a-z0-9_-]{1,80}:\d{1,4}$/i.test(assignmentId)) return Response.json({ error: "Некорректный урок." }, { status: 400 });
   try {
     await ensureSchema();
+    let activityTableReady = true;
+    try { await ensureLearningRecordsSchema(); }
+    catch (activitySchemaError) { activityTableReady = false; console.error("Learning activity table is unavailable", activitySchemaError); }
+    const supabase = getSupabase();
+    const [courseId, topicValue] = assignmentId.split(":");
+    const topicNumber = Number(topicValue);
+    if (data.action === "open") {
+      if (activityTableReady) {
+        const { error } = await supabase.from("learning_activity").insert({ user_id: user.id, activity_type: "lesson_opened", course_id: courseId, topic_number: topicNumber });
+        if (error) console.error("Lesson open activity log failed", error);
+      }
+      return Response.json({ saved: true });
+    }
     if (data.action === "answer") {
       if (typeof data.answer !== "string" || Buffer.byteLength(data.answer, "utf8") > 16_000) return Response.json({ error: "Некорректный ответ." }, { status: 400 });
-      const { error } = await getSupabase().from("user_progress").upsert({
+      const { error } = await supabase.from("user_progress").upsert({
         user_id: user.id, assignment_id: assignmentId, answer: data.answer, updated_at: new Date().toISOString(),
       }, { onConflict: "user_id,assignment_id" });
       if (error) throw error;
@@ -56,7 +69,6 @@ export async function POST(request: Request) {
       const answer = typeof data.answer === "string" ? data.answer : "";
       if (!answer.trim()) return Response.json({ error: "Сначала запишите решение практического задания." }, { status: 400 });
       if (Buffer.byteLength(answer, "utf8") > 16_000) return Response.json({ error: "Ответ слишком большой." }, { status: 413 });
-      const supabase = getSupabase();
       const { data: existing, error: readError } = await supabase.from("user_progress")
         .select("completed_at").eq("user_id", user.id).eq("assignment_id", assignmentId).maybeSingle();
       if (readError) throw readError;
@@ -65,6 +77,18 @@ export async function POST(request: Request) {
         user_id: user.id, assignment_id: assignmentId, answer, completed_at: existing?.completed_at ?? now, updated_at: now,
       }, { onConflict: "user_id,assignment_id" });
       if (error) throw error;
+      if (activityTableReady) {
+        const { error: savedActivityError } = await supabase.from("learning_activity").insert({
+          user_id: user.id, activity_type: "practice_saved", course_id: courseId, topic_number: topicNumber,
+          metadata: { answer_length: answer.trim().length }, occurred_at: now,
+        });
+        if (savedActivityError) console.error("Practice activity log failed", savedActivityError);
+        const { error: activityError } = await supabase.from("learning_activity").insert({
+          user_id: user.id, activity_type: "lesson_completed", course_id: courseId, topic_number: topicNumber,
+          metadata: { answer_length: answer.trim().length }, occurred_at: now,
+        });
+        if (activityError) console.error("Lesson activity log failed", activityError);
+      }
       return Response.json({ saved: true });
     }
     return Response.json({ error: "Неизвестное действие." }, { status: 400 });

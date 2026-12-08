@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { JavaCodeCell } from '@/components/java-code-cell';
 import { courseHref, useClientReady, useCourseCatalog } from "@/lib/local-content";
@@ -80,6 +80,7 @@ export function LessonPage({ courseId, topicNumber }: { courseId: string; topicN
   const [serverCompletedCount, setServerCompletedCount] = useState(0);
   const [progressStatus, setProgressStatus] = useState("");
   const [completing, setCompleting] = useState(false);
+  const loggedOpenLessons = useRef(new Set<string>());
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +96,11 @@ export function LessonPage({ courseId, topicNumber }: { courseId: string; topicN
           const progress = await response.json() as { userId?: string; answers?: Record<string, string>; completed?: string[] };
           if (!progress.userId) throw new Error("Не удалось определить аккаунт для загрузки прогресса.");
           if (!cancelled) {
+            const lessonKey = `${progress.userId}:${courseId}:${topicNumber}`;
+            if (!loggedOpenLessons.current.has(lessonKey)) {
+              loggedOpenLessons.current.add(lessonKey);
+              void fetch("/api/progress", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assignmentId: `${courseId}:${topicNumber}`, action: "open" }) }).catch(() => undefined);
+            }
             setStorageScope(progress.userId);
             const savedAnswer = progress.answers?.[`${courseId}:${topicNumber}`];
             const scopedKey = `mindloom-practice-v2-${progress.userId}-${encodeURIComponent(courseId)}-${topicNumber}`;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AppShell } from "@/components/app-shell";
+import { AdminLayout } from "@/components/admin-layout";
 import { Icon } from "@/components/icons";
 import { useClientReady, useCourseCatalog, saveCourse, type CourseEntry } from "@/lib/local-content";
 import { topicLearningMaterial, type CourseConfig, type CourseTopic, type LectureBlock } from "@/lib/roadmap-courses";
@@ -223,5 +223,5 @@ export function CourseEditor({ courseId, topicIndex }: { courseId?: string; topi
   const ready = useClientReady();
   const existing = courseId ? catalog.find((course) => course.id === courseId) : undefined;
   const topicExists = topicIndex === undefined || Boolean(existing?.topics[topicIndex]);
-  return <AppShell active="admin"><div className="mb-6"><Link href={topicIndex === undefined ? "/admin/courses" : `/admin/courses/${encodeURIComponent(courseId ?? "")}/edit`} className="text-sm font-semibold text-[#7166f6]">{topicIndex === undefined ? "← К курсам" : "← К редактору курса"}</Link><h1 className="mt-3 text-3xl font-bold">{topicIndex === undefined ? (courseId ? "Редактировать курс" : "Создать курс") : `Редактировать тему ${topicIndex + 1}`}</h1><p className="mt-2 text-sm text-slate-500">{topicIndex === undefined ? "Изменяйте описание курса и выбирайте тему для отдельного редактирования." : existing?.title}</p></div>{courseId && !existing || !topicExists ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{ready ? "Курс или тема не найдены." : "Загрузка курса…"}</div> : <CourseForm key={(existing?.id ?? "new") + "-" + (existing?.updatedAt ?? 0) + "-" + topicIndex} existing={existing} topicIndex={topicIndex} />}</AppShell>;
+  return <AdminLayout active="/admin/courses"><div className="mb-6"><Link href={topicIndex === undefined ? "/admin/courses" : `/admin/courses/${encodeURIComponent(courseId ?? "")}/edit`} className="text-sm font-semibold text-[#70e6ff]">{topicIndex === undefined ? "← К курсам" : "← К редактору курса"}</Link><h1 className="mt-3 text-3xl font-bold text-[#edf4ff]">{topicIndex === undefined ? (courseId ? "Редактировать курс" : "Создать курс") : `Редактировать тему ${topicIndex + 1}`}</h1><p className="mt-2 text-sm text-[#a7b7d0]">{topicIndex === undefined ? "Изменяйте описание курса и выбирайте тему для отдельного редактирования." : existing?.title}</p></div>{courseId && !existing || !topicExists ? <div className="rounded-xl border border-[#344360] bg-[#10182c] p-8 text-center text-sm text-[#a7b7d0]">{ready ? "Курс или тема не найдены." : "Загрузка курса…"}</div> : <CourseForm key={(existing?.id ?? "new") + "-" + (existing?.updatedAt ?? 0) + "-" + topicIndex} existing={existing} topicIndex={topicIndex} />}</AdminLayout>;
 }

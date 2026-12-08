@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon, PixelMark } from "./icons";
+import { NotificationCenter } from "./notification-center";
 
 type Section = "home" | "my-courses" | "catalog" | "roadmap" | "review" | "results" | "profile" | "admin";
 
@@ -137,7 +138,7 @@ export function AppShell({ active, children }: { active: Section; children: Reac
             <span className="site-brand-word font-bold tracking-[-0.05em]">mind<span className="text-[#6258f4]">loom</span></span>
           </Link>
           <div className="ml-auto flex items-center gap-3 sm:gap-5">
-            <span className="relative hidden text-slate-500 sm:block"><Icon name="bell" size={19} /><span className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-[#f47b7b]" /></span>
+            <NotificationCenter enabled={Boolean(auth.user)} />
             <div className="relative"><button type="button" onClick={() => setAccountOpen(!accountOpen)} aria-label={`Аккаунт: ${accountName}`} aria-expanded={accountOpen} className="flex size-10 items-center justify-center rounded-[4px] border border-[#394967] bg-[#17223b] text-xs font-bold text-[#9feaff] hover:border-[#70e6ff]">{initials}</button>{accountOpen && <div className="absolute right-0 top-11 z-30 w-60"><AccountMenu user={auth.user} onLogout={logout} /></div>}</div>
           </div>
         </header>

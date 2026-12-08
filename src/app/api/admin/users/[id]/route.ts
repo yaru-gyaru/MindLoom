@@ -39,9 +39,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     const now = new Date().toISOString();
+    const isBanned = input.isBanned === true;
     const update = isRoleChange
       ? { role: input.role as "admin" | "user", updated_at: now }
-      : { is_banned: input.isBanned, banned_at: input.isBanned ? now : null, banned_by: input.isBanned ? actor.id : null, updated_at: now };
+      : { is_banned: isBanned, banned_at: isBanned ? now : null, banned_by: isBanned ? actor.id : null, updated_at: now };
     const { data: updated, error } = await db.from("users").update(update).eq("id", id)
       .select("id, role, is_banned, banned_at").maybeSingle();
     if (error) throw error;

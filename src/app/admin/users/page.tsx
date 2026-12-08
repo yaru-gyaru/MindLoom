@@ -40,7 +40,7 @@ export default async function AdminUsersPage() {
     { key: "name", label: "Имя", style: "strong" },
     { key: "email", label: "Почта", style: "muted" },
     { key: "role", label: "Роль", style: "role", filter: true },
-    { key: "registration", sortKey: "registration_sort", label: "Регистрация", style: "muted" },
+    { key: "registration", sortKey: "registration_sort", label: "Регистрация", style: "muted", dateFilter: true },
     { key: "answers", label: "Ответы" },
     { key: "completed", label: "Завершено" },
   ];

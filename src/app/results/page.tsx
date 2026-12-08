@@ -28,22 +28,40 @@ function ResultsContent() {
       setHistoryLoaded(true);
       return;
     }
-    try {
-      const parsed: unknown = JSON.parse(window.localStorage.getItem(`mindloom-review-results-v2-${progress.userId}`) ?? "{}");
-      if (parsed && typeof parsed === "object") {
-        const value = parsed as Record<string, { answers?: unknown }>;
-        const results: Partial<Record<QuizCourseId, number[]>> = {};
-        for (const course of quizCourses) {
-          const answerList = value[course.id]?.answers;
-          if (Array.isArray(answerList) && answerList.every((item) => Number.isInteger(item))) {
-            const validated = parseDemoAnswers(answerList.join("-"), questionPools[course.id]);
-            if (validated) results[course.id] = validated;
+    let cancelled = false;
+    async function loadResults() {
+      const results: Partial<Record<QuizCourseId, number[]>> = {};
+      try {
+        const parsed: unknown = JSON.parse(window.localStorage.getItem(`mindloom-review-results-v2-${progress.userId}`) ?? "{}");
+        if (parsed && typeof parsed === "object") {
+          const value = parsed as Record<string, { answers?: unknown }>;
+          for (const course of quizCourses) {
+            const answerList = value[course.id]?.answers;
+            if (Array.isArray(answerList) && answerList.every((item) => Number.isInteger(item))) {
+              const validated = parseDemoAnswers(answerList.join("-"), questionPools[course.id]);
+              if (validated) results[course.id] = validated;
+            }
           }
         }
-        setSavedResults(results);
-      }
-    } catch { setSavedResults({}); }
-    setHistoryLoaded(true);
+      } catch { /* Use the account database below. */ }
+      try {
+        const response = await fetch("/api/quiz-results", { cache: "no-store", credentials: "same-origin" });
+        if (response.ok) {
+          const data = await response.json() as { results?: { course_id: string; answers: unknown }[] };
+          const newest: Partial<Record<QuizCourseId, number[]>> = {};
+          for (const item of data.results ?? []) {
+            if (quizCourses.some((course) => course.id === item.course_id) && !newest[item.course_id as QuizCourseId] && Array.isArray(item.answers) && item.answers.every((answer) => Number.isInteger(answer))) {
+              const validated = parseDemoAnswers(item.answers.join("-"), questionPools[item.course_id as QuizCourseId]);
+              if (validated) newest[item.course_id as QuizCourseId] = validated;
+            }
+          }
+          Object.assign(results, newest);
+        }
+      } catch { /* Keep the browser copy if the database is temporarily unreachable. */ }
+      if (!cancelled) { setSavedResults(results); setHistoryLoaded(true); }
+    }
+    void loadResults();
+    return () => { cancelled = true; };
   }, [progress.status, progress.userId]);
   function changeCourse(nextCourse: QuizCourseId) {
     setCourseId(nextCourse);
@@ -51,8 +69,7 @@ function ResultsContent() {
   }
   const questions = questionPools[courseId];
   const courseTitle = quizCourses.find((course) => course.id === courseId)?.title ?? "System Design";
-  const submitted = courseId === initialCourse ? parseDemoAnswers(searchParams.get("answers"), questions) : null;
-  const answers = submitted ?? savedResults[courseId] ?? null;
+  const answers = savedResults[courseId] ?? null;
   const correctCount = answers?.filter((answer, index) => answer === questions[index].correct).length ?? 0;
   const percentage = Math.round(correctCount / questions.length * 100);
   const topics = Array.from(new Set(questions.map((question) => question.topic)));
@@ -70,7 +87,7 @@ function ResultsContent() {
         <section className="rounded-[24px] border border-slate-200/80 bg-white p-6 sm:p-8"><div className="flex items-center justify-between"><div><h2 className="text-lg font-bold">Разбор ответов</h2><p className="mt-1 text-sm text-slate-500">{questions.length} вопросов по {topics.length} темам</p></div><span className="text-sm font-semibold text-[#7166f6]">{correctCount}/{questions.length}</span></div><div className="mt-6 divide-y divide-slate-100">{questions.map((item, index) => { const isCorrect = answers[index] === item.correct; return <article key={item.question} className="flex gap-4 py-5 first:pt-0 last:pb-0"><span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${isCorrect ? "bg-[#e5f7ed] text-[#3aab78]" : "bg-[#fff0eb] text-[#eb8a6b]"}`}>{isCorrect ? <Icon name="check" size={18} /> : <span className="text-lg leading-none">×</span>}</span><div className="min-w-0"><p className="text-sm font-bold uppercase tracking-[0.13em] text-[#655e89]">{item.roadmap} · {item.topic}</p><h3 className="mt-1.5 text-sm font-semibold leading-6">{item.question}</h3><p className="mt-2 text-sm text-slate-500">Ваш ответ: <span className={isCorrect ? "font-semibold text-[#3aab78]" : "font-semibold text-[#e47b5c]"}>{item.choices[answers[index]]}</span></p>{!isCorrect && <p className="mt-1 text-sm text-slate-500">Верный ответ: <span className="font-semibold text-[#3aab78]">{item.choices[item.correct]}</span></p>}<p className="mt-2 text-sm leading-5 text-slate-500">{item.explanation}</p></div></article>; })}</div></section>
       </div>
 
-      <aside className="space-y-5"><div className="grid grid-cols-2 gap-3"><div className="rounded-2xl border border-slate-200/80 bg-white p-5"><span className="flex size-8 items-center justify-center rounded-lg bg-[#e5f7ed] text-[#3aab78]"><Icon name="check" size={17} /></span><p className="mt-4 text-2xl font-bold">{correctCount}</p><p className="mt-1 text-sm text-slate-500">Верно</p></div><div className="rounded-2xl border border-slate-200/80 bg-white p-5"><span className="flex size-8 items-center justify-center rounded-lg bg-[#fff0eb] text-[#eb8a6b]"><Icon name="info" size={17} /></span><p className="mt-4 text-2xl font-bold">{questions.length - correctCount}</p><p className="mt-1 text-sm text-slate-500">На повторение</p></div></div><section className="rounded-[22px] border border-slate-200/80 bg-white p-6"><h2 className="text-sm font-bold">По темам</h2><div className="mt-5 space-y-5">{topics.map((topic) => { const items = questions.map((item, index) => ({ item, index })).filter(({ item }) => item.topic === topic); const topicCorrect = items.filter(({ item, index }) => answers[index] === item.correct).length; return <div key={topic}><div className="flex justify-between text-sm"><span className="font-medium text-slate-600">{topic}</span><span className="text-slate-500">{topicCorrect}/{items.length}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#7166f6]" style={{ width: `${topicCorrect / items.length * 100}%` }} /></div></div>; })}</div></section><div className="rounded-[20px] bg-[#eeecff] p-5"><div className="flex items-center gap-2 text-[#7166f6]"><Icon name="sparkles" size={17} /><span className="text-sm font-bold">Что дальше?</span></div><p className="mt-2 text-sm leading-5 text-slate-600">Откройте карту, чтобы ещё раз пройти темы, где были ошибки.</p><Link href={courseId === "system" ? "/roadmap" : `/roadmap/${courseId}`} className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#7166f6]">К карте знаний <Icon name="arrow" size={14} /></Link></div><p className="text-center text-sm leading-5 text-slate-500">Результат рассчитан только в браузере. Данные не сохраняются.</p></aside>
+      <aside className="space-y-5"><div className="grid grid-cols-2 gap-3"><div className="rounded-2xl border border-slate-200/80 bg-white p-5"><span className="flex size-8 items-center justify-center rounded-lg bg-[#e5f7ed] text-[#3aab78]"><Icon name="check" size={17} /></span><p className="mt-4 text-2xl font-bold">{correctCount}</p><p className="mt-1 text-sm text-slate-500">Верно</p></div><div className="rounded-2xl border border-slate-200/80 bg-white p-5"><span className="flex size-8 items-center justify-center rounded-lg bg-[#fff0eb] text-[#eb8a6b]"><Icon name="info" size={17} /></span><p className="mt-4 text-2xl font-bold">{questions.length - correctCount}</p><p className="mt-1 text-sm text-slate-500">На повторение</p></div></div><section className="rounded-[22px] border border-slate-200/80 bg-white p-6"><h2 className="text-sm font-bold">По темам</h2><div className="mt-5 space-y-5">{topics.map((topic) => { const items = questions.map((item, index) => ({ item, index })).filter(({ item }) => item.topic === topic); const topicCorrect = items.filter(({ item, index }) => answers[index] === item.correct).length; return <div key={topic}><div className="flex justify-between text-sm"><span className="font-medium text-slate-600">{topic}</span><span className="text-slate-500">{topicCorrect}/{items.length}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#7166f6]" style={{ width: `${topicCorrect / items.length * 100}%` }} /></div></div>; })}</div></section><div className="rounded-[20px] bg-[#eeecff] p-5"><div className="flex items-center gap-2 text-[#7166f6]"><Icon name="sparkles" size={17} /><span className="text-sm font-bold">Что дальше?</span></div><p className="mt-2 text-sm leading-5 text-slate-600">Откройте карту, чтобы ещё раз пройти темы, где были ошибки.</p><Link href={courseId === "system" ? "/roadmap" : `/roadmap/${courseId}`} className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#7166f6]">К карте знаний <Icon name="arrow" size={14} /></Link></div><p className="text-center text-sm leading-5 text-slate-500">Результат сохранён в аккаунте. История действий доступна в профиле.</p></aside>
     </div>
   </AppShell>;
 }

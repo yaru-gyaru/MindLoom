@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
@@ -23,12 +23,21 @@ export default function ReviewPage() {
     ? selectedCourseId
     : availableCourses[0]?.id ?? "system";
   const [step, setStep] = useState(0);
+  const [savingResult, setSavingResult] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const startedCourses = useRef(new Set<string>());
   const questions = questionPools[courseId];
   const [answers, setAnswers] = useState<number[]>(() => Array(questionPools.system.length).fill(-1));
   const current = questions[step];
   const selected = answers[step];
   const selectedCourse = quizCourses.find((course) => course.id === courseId)!;
   const topics = Array.from(new Set(questions.map((question) => question.topic)));
+
+  useEffect(() => {
+    if (progress.status !== "member" || startedCourses.current.has(`${progress.userId}:${courseId}`)) return;
+    startedCourses.current.add(`${progress.userId}:${courseId}`);
+    void fetch("/api/quiz-results", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "start", courseId }) });
+  }, [courseId, progress.status, progress.userId]);
 
   useEffect(() => {
     const requestedCourse = new URLSearchParams(window.location.search).get("course");
@@ -53,17 +62,28 @@ export default function ReviewPage() {
     setAnswers((previous) => previous.map((answer, position) => position === step ? index : answer));
   }
 
-  function continueQuiz() {
+  async function continueQuiz() {
     if (selected < 0) return;
     if (step === questions.length - 1) {
+      if (!progress.userId || savingResult) return;
+      setSavingResult(true);
+      setSaveError("");
       try {
-        if (!progress.userId) return;
-        const key = `mindloom-review-results-v2-${progress.userId}`;
-        const saved = JSON.parse(window.localStorage.getItem(key) ?? "{}") as Record<string, { answers: number[]; completedAt: number }>;
-        saved[courseId] = { answers, completedAt: Date.now() };
-        window.localStorage.setItem(key, JSON.stringify(saved));
-      } catch { /* Results remain available on the current results URL. */ }
-      router.push(`/results?course=${courseId}&answers=${answers.join("-")}`);
+        const response = await fetch("/api/quiz-results", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "complete", courseId, answers }) });
+        const data = await response.json().catch(() => null) as { error?: string } | null;
+        if (!response.ok) throw new Error(data?.error || "Не удалось сохранить результат теста.");
+        try {
+          const key = `mindloom-review-results-v2-${progress.userId}`;
+          const saved = JSON.parse(window.localStorage.getItem(key) ?? "{}") as Record<string, { answers: number[]; completedAt: number }>;
+          saved[courseId] = { answers, completedAt: Date.now() };
+          window.localStorage.setItem(key, JSON.stringify(saved));
+        } catch { /* The database remains the source of truth. */ }
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message : "Не удалось сохранить результат теста.");
+        setSavingResult(false);
+        return;
+      }
+      router.push(`/results?course=${courseId}`);
     } else {
       setStep((previous) => previous + 1);
     }
@@ -92,7 +112,7 @@ export default function ReviewPage() {
           <div className="flex flex-wrap items-center justify-between gap-3"><span className="inline-flex items-center gap-2 rounded-full bg-[#f0efff] px-3 py-1.5 text-sm font-semibold text-[#7166f6]"><Icon name="book" size={14} /> {current.roadmap} · {current.topic}</span><span className="text-sm font-medium text-slate-500">Вопрос {step + 1} из {questions.length}</span></div>
           <h2 className="mt-7 max-w-xl text-xl font-bold leading-8 tracking-[-0.025em] sm:text-2xl">{current.question}</h2><p className="mt-2 text-sm text-slate-500">Выберите один вариант ответа</p>
           <div className="mt-7 space-y-3" role="group" aria-label="Варианты ответа">{current.choices.map((choice, index) => <button key={choice} type="button" onClick={() => selectAnswer(index)} aria-pressed={selected === index} className={`flex w-full items-center gap-4 rounded-xl border px-4 py-4 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#70e6ff] ${selected === index ? "border-[#a99aff] bg-[#28305b] text-[#eef2ff]" : "border-[#394967] bg-[#10182c] text-slate-300 hover:border-[#70e6ff] hover:bg-[#17223b]"}`}><span className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${selected === index ? "bg-[#756bf1] text-white" : "bg-[#17223b] text-slate-300"}`}>{String.fromCharCode(65 + index)}</span><span>{choice}</span>{selected === index && <Icon name="check" size={17} className="ml-auto shrink-0 text-[#70e6ff]" />}</button>)}</div>
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-6"><p className="text-sm text-slate-500">Ответ проверится после завершения всех вопросов.</p><button type="button" disabled={selected < 0} onClick={continueQuiz} className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-[#7166f6] px-5 py-3 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6258f4] hover:bg-[#6258e8] disabled:cursor-not-allowed disabled:opacity-40">{step === questions.length - 1 ? "Показать результат" : "Следующий вопрос"} <Icon name="arrow" size={15} /></button></div>
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-6"><div><p className="text-sm text-slate-500">Ответ проверится после завершения всех вопросов.</p>{saveError && <p role="alert" className="mt-2 text-sm text-rose-300">{saveError}</p>}</div><button type="button" disabled={selected < 0 || savingResult} onClick={() => void continueQuiz()} className="inline-flex items-center gap-2 min-h-11 rounded-xl bg-[#7166f6] px-5 py-3 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6258f4] hover:bg-[#6258e8] disabled:cursor-not-allowed disabled:opacity-40">{savingResult ? "Сохраняем…" : step === questions.length - 1 ? "Показать результат" : "Следующий вопрос"} <Icon name="arrow" size={15} /></button></div>
         </section>
       </div>
 

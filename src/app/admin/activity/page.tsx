@@ -32,11 +32,11 @@ export default async function AdminActivityPage() {
   const columns: SortableColumn[] = [
     { key: "user_id", label: "ID пользователя", style: "muted" },
     { key: "user_name", label: "Пользователь", style: "strong" },
-    { key: "email", label: "Почта", style: "muted" },
-    { key: "assignment_id", label: "Задание", style: "strong" },
+    { key: "email", label: "Почта", style: "muted", filter: true },
+    { key: "assignment_id", label: "Задание", style: "strong", filter: true },
     { key: "submissions", label: "Ответов" },
     { key: "completed", label: "Завершено" },
-    { key: "last_activity", sortKey: "last_activity_sort", label: "Последнее изменение", style: "muted" },
+    { key: "last_activity", sortKey: "last_activity_sort", label: "Последнее изменение", style: "muted", dateFilter: true },
   ];
   return <AdminLayout active="/admin/activity"><header className="mb-6"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-[#a99aff]">Учебная активность</p><h1 className="mt-2 text-4xl font-bold text-[#edf4ff]">Ответы и прогресс</h1><p className="mt-2 text-[#a7b7d0]">Каждая строка принадлежит конкретному пользователю. Нажмите его имя или ID, чтобы открыть профиль.</p></header><section className="overflow-hidden rounded-2xl border border-[#344360] bg-[#10182c] shadow-[4px_4px_0_#030611]"><div className="border-b border-[#344360] p-5"><h2 className="text-xl font-semibold text-[#edf4ff]">Сохранённые практические ответы</h2></div>{rows.length ? <SortableTable rows={rows} columns={columns} rowKey="id" minWidth="min-w-[1050px]" /> : <p className="p-6 text-sm text-[#a7b7d0]">Сохранённых ответов пока нет.</p>}</section></AdminLayout>;
 }
