@@ -1,0 +1,43 @@
+/* All rules are scoped to the personal profile. */
+html body .site-content .profile-page { width:100%; max-width:1000px; margin-inline:auto; display:grid; gap:24px; }
+html body .profile-page > *, html body .profile-page form { min-width:0; }
+html body .profile-page > section, html body .profile-page > div > form {
+ padding:28px; border-radius:18px; box-shadow:0 1px 0 #ffffff07 inset,0 8px 24px #0002;
+}
+html body .profile-page .profile-role {
+ background:transparent !important; border-color:var(--line); color:var(--muted) !important;
+ font-size:12px; font-weight:500; padding:6px 12px; box-shadow:none;
+}
+html body .profile-page input { min-height:46px; border-radius:10px; padding:11px 14px; }
+html body .profile-page textarea { display:block; width:100%; border-radius:10px; padding:12px 14px; }
+html body .profile-page label { min-width:0; }
+html body .profile-page .profile-bio-count {
+ display:block; width:100%; margin:6px 0 0; text-align:right; font-size:12px;
+ line-height:18px; font-weight:400; color:var(--muted); font-variant-numeric:tabular-nums;
+}
+html body .profile-page .profile-readonly > div {
+ background:#141b27 !important; border-style:dashed; padding:16px; border-radius:10px;
+}
+html body .profile-page .profile-readonly-label {
+ display:block; margin-top:3px; color:var(--muted); font-size:11px; font-weight:400;
+}
+html body .profile-page button { border-radius:10px; transition:transform 160ms ease,opacity 160ms ease !important; }
+html body .profile-page button[type="submit"], html body .profile-page button[type="button"]:not([aria-label]) { min-height:46px; padding:11px 20px; box-shadow:none; }
+html body .profile-page .profile-password > div > button {
+ background:var(--surface-raised) !important; border-color:var(--line); color:var(--ink) !important;
+}
+html body .profile-page .profile-history { padding:24px 28px; min-height:0; }
+html body .profile-page .profile-history-empty {
+ margin:16px 0 0; padding:14px 16px; border:1px dashed var(--line); border-radius:10px;
+ background:#141b27; color:var(--muted); font-size:14px; line-height:1.6;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+ .profile-page button[type="submit"]:not(:disabled):hover { transform:translateY(-1px); }
+}
+@media (max-width:640px) {
+ html body .profile-page { gap:20px; }
+ html body .profile-page > section, html body .profile-page > div > form { padding:20px; }
+}
+@media (prefers-reduced-motion:reduce) {
+ html body .profile-page button { transition:none !important; transform:none !important; }
+}

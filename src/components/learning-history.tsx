@@ -26,12 +26,12 @@ export function LearningHistory() {
     return () => { cancelled = true; };
   }, []);
 
-  return <section className="w-full rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#edf4ff] sm:p-8">
+  return <section className="profile-history w-full rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#edf4ff] sm:p-8">
     <h2 className="text-xl font-bold">История обучения</h2>
     <p className="mt-1 text-sm text-[#a7b7d0]">Последние сохранённые действия в аккаунте.</p>
     {status === "loading" ? <p className="mt-5 text-sm text-[#a7b7d0]">Загружаем историю…</p>
       : status === "error" ? <p role="status" className="mt-5 text-sm text-[#a7b7d0]">История пока недоступна. Проверьте таблицы обучения в Supabase.</p>
-      : activities.length === 0 ? <p className="mt-5 text-sm text-[#a7b7d0]">Здесь появятся ваши уроки и результаты тестов.</p>
+      : activities.length === 0 ? <p className="profile-history-empty">Здесь появятся пройденные уроки и результаты тестов.</p>
       : <ol className="mt-5 divide-y divide-[#344360]">{activities.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
         <div><p className="font-semibold">{labels[item.activity_type] ?? "Учебное действие"}</p><p className="mt-1 text-sm text-[#a7b7d0]">{item.course_id ?? "MindLoom"}{item.topic_number ? ` · тема ${item.topic_number}` : ""}{typeof item.metadata.score_percent === "number" ? ` · результат ${item.metadata.score_percent}%` : ""}</p></div>
         <time className="text-sm text-[#a7b7d0]" dateTime={item.occurred_at}>{new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.occurred_at))}</time>

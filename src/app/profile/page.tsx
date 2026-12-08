@@ -1,8 +1,9 @@
 import Link from "next/link";
+import "./profile.css";
 import { Suspense } from "react";
 import { AppShell } from "@/components/app-shell";
 import { ChangePasswordForm } from "@/components/change-password-form";
-import { ProfileForm, type EditableProfile } from "@/components/profile-form";
+import { ProfileForm } from "@/components/profile-form";
 import { LearningHistory } from "@/components/learning-history";
 import { ensureSchema, getSupabase } from "@/lib/server/db";
 import { getSessionUser } from "@/lib/server/auth";
@@ -19,7 +20,7 @@ async function ProfileContent() {
     .eq("id", user.id).maybeSingle();
   if (error) throw error;
   if (!profile) return <section className="rounded-2xl border border-[#344360] bg-[#10182c] p-8 text-[#a7b7d0]">Не удалось найти профиль аккаунта.</section>;
-  return <div className="mx-auto w-full max-w-4xl space-y-6"><ProfileForm initialProfile={profile} /><ChangePasswordForm /><LearningHistory /></div>;
+  return <div className="profile-page mx-auto w-full"><ProfileForm initialProfile={profile} /><ChangePasswordForm /><LearningHistory /></div>;
 }
 
 export default function ProfilePage() {

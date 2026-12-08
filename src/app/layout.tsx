@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./palettes.css";
 
 export const metadata: Metadata = {
   title: "MindLoom — граф знаний",
@@ -13,3 +14,4 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     </html>
   );
 }
+

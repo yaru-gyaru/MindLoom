@@ -158,3 +158,100 @@ main:not(.learn-page) input:not([type="color"]), main:not(.learn-page) select, m
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Aurora: shared palette for the public, learning and administration screens. */
+:root {
+  --bg: #080b19;
+  --surface: #111b30;
+  --surface-raised: #19263d;
+  --surface-soft: #22334b;
+  --ink: #eff5ff;
+  --muted: #b1c1d6;
+  --line: #35465e;
+  --cyan: #85efdb;
+  --violet: #beb0ff;
+  --aurora-sky: radial-gradient(ellipse at 5% 0%, #123c48 0, transparent 45%),
+    radial-gradient(ellipse at 96% 8%, #30274f 0, transparent 42%), var(--bg);
+}
+
+body, body main.min-h-screen, body .learn-page {
+  background: var(--aurora-sky);
+  background-size: 100% max(100vh, 48rem);
+  background-repeat: no-repeat;
+  background-color: var(--bg);
+}
+.site-topbar, .learn-page > header { background: #0b1425; backdrop-filter: none; }
+.site-topbar { border-bottom-color: #31525a; }
+.site-brand-mark, .site-account-button, .site-nav-link[aria-current=page], .admin-subnav-link[aria-current=page] {
+  background: linear-gradient(115deg, #163b41, #252541);
+  border-color: #43706f;
+  color: var(--cyan);
+}
+body .home-hero {
+  isolation: isolate;
+  background: radial-gradient(ellipse at 2% 98%, #157675, transparent 46%),
+    radial-gradient(ellipse at 100% 10%, #544393, transparent 50%), #11192e;
+  border: 1px solid #446078;
+}
+.home-hero::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: -65% -15% 10%;
+  border-radius: 48%;
+  transform: rotate(-14deg);
+  box-shadow: 0 2px 0 #8bf9dc77, 0 12px 30px #49ded355, 0 35px 55px #8374f340;
+}
+.home-hero > div.relative { z-index: 1; }
+.home-hero a { background: linear-gradient(110deg, #86edda, #a8c3fa); border-color: #a2e7df; color: #101b2c; }
+.home-hero a:hover { background: #a8f3e4; }
+body :is(section, article, form)[class~="bg-[#10182c]"] {
+  background: linear-gradient(135deg, #142938, #151c34 65%, #201e39);
+}
+body :is([class~="bg-white"], [class~="bg-slate-50"], [class~="bg-slate-100"],
+  [class*="bg-[#fff"], [class~="bg-[#fafaff]"], [class~="bg-[#faf8fc]"],
+  [class~="bg-[#f7f8fc]"], [class~="bg-[#f7f6ff]"], [class~="bg-[#f5f6f9]"],
+  [class~="bg-[#f5f7fb]"], [class~="bg-[#eeecff]"], [class~="bg-[#f1efff]"],
+  [class~="bg-[#f0efff]"]) { background-color: var(--surface-raised); color: var(--ink); }
+body :is([class~="bg-[#dff1fa]"], [class~="bg-[#e9f8fb]"], [class~="bg-[#e9f8f0]"],
+  [class~="bg-[#e4f7ed]"], [class~="bg-[#e5f7ed]"]) { background-color: #153f44; color: #a2f1df; }
+body :is([class~="bg-[#dedaff]"], [class~="bg-[#e4e0ff]"], [class~="bg-[#e9e6ff]"],
+  [class~="bg-[#ebe8ff]"]) { background-color: #332e53; color: #d3caff; }
+body [class~="hover:bg-slate-50"]:hover, body [class~="hover:bg-white"]:hover { background-color: var(--surface-soft); }
+body :is([class~="text-slate-900"], [class~="text-slate-800"], [class~="text-slate-700"],
+  [class~="text-slate-600"], [class~="text-slate-500"], [class~="text-[#8091aa]"]) { color: var(--muted); }
+#knowledge-graph .knowledge-graph-stage { background: radial-gradient(ellipse at top left, #163741, transparent 60%), #12182c; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero::before { animation: aurora-drift 7s ease-in-out 1 alternate both; }
+  @keyframes aurora-drift { from { transform: translateY(-3%) rotate(-16deg); } to { transform: translateY(1%) rotate(-14deg); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* The forest anchors the learning journey; the dark edge keeps the title legible. */
+body .home-hero {
+  justify-content: flex-start;
+  min-height: clamp(315px, 31vw, 438px);
+  text-align: left;
+  background: linear-gradient(90deg, #0a1021 4%, #0a1021ed 26%, #10182bc9 43%, transparent 75%),
+    linear-gradient(0deg, #122a3c66, transparent 55%), url("/images/pixel-forest.jpg") center 52% / cover;
+}
+.home-hero::before { inset: -96% -15% 34% 40%; opacity: .75; }
+.home-hero > div.relative { max-width: 44rem; margin: 0; padding: clamp(2px, 2vw, 28px); }
+.home-hero h1 { font-size: clamp(2.2rem, 4.4vw, 4.6rem); line-height: 1.03; letter-spacing: -.052em; }
+.home-hero p { max-width: 32rem; margin-inline: 0; color: #dae7f4; }
+#my-roadmaps article { overflow: hidden; isolation: isolate; }
+#my-roadmaps article::after {
+  content: ""; pointer-events: none; position: absolute; z-index: -1;
+  inset: 0 0 auto 38%; height: 6.5rem; opacity: .72;
+  background: repeating-radial-gradient(ellipse at 100% -35%, transparent 0 13px, #72ddcc55 14px, transparent 15px 25px);
+  mask-image: linear-gradient(225deg, black, transparent 78%);
+}
+#my-roadmaps article:nth-child(3n+2)::after { filter: hue-rotate(55deg); transform: scaleX(-1); }
+#my-roadmaps article:nth-child(3n)::after { filter: hue-rotate(130deg); }
+@media (max-width: 640px) {
+  body .home-hero { background-position: center, center, 62% center; background-image: linear-gradient(90deg, #091125f0, #091125a8), none, url("/images/pixel-forest.jpg"); }
+}
+

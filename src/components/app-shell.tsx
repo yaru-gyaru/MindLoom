@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -7,7 +7,6 @@ import { Icon, PixelMark } from "./icons";
 import { NotificationCenter } from "./notification-center";
 
 type Section = "home" | "my-courses" | "catalog" | "roadmap" | "review" | "results" | "profile" | "admin";
-
 const nav = [
   { href: "/", label: "Обзор", icon: "grid", id: "home" },
   { href: "/my-courses", label: "Мои курсы", icon: "book", id: "my-courses" },
@@ -76,7 +75,7 @@ export function AppShell({ active, children }: { active: Section; children: Reac
   const auth = useAuthSnapshot();
   const [accountOpen, setAccountOpen] = useState(false);
   const accountName = auth.user?.displayName ?? "Гость";
-  const initials = auth.user?.displayName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() ?? "В";
+  const initials = auth.user?.displayName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() ?? "Г";
   const visibleNav = nav.filter((item) => canViewSection(role, item.id));
 
   useEffect(() => {
@@ -114,6 +113,7 @@ export function AppShell({ active, children }: { active: Section; children: Reac
           </Link>)}
         </nav>
         <div className="site-topbar-tools">
+
           <NotificationCenter enabled={Boolean(auth.user)} />
           <div className="relative">
             <button type="button" onClick={() => setAccountOpen(!accountOpen)} aria-label={`Аккаунт: ${accountName}`} aria-expanded={accountOpen} className="site-account-button">{initials}</button>

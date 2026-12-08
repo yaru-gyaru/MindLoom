@@ -24,7 +24,7 @@ export function CourseCard({ course, showSave = false, savedScope = "guest", can
   const progress = course.topics.length ? Math.round(course.completed / course.topics.length * 100) : 0;
   const saveButtonClass = "absolute right-4 top-4 inline-flex size-9 items-center justify-center rounded-lg border text-xl font-medium transition-colors " + (saved ? "border-[#287d8e] bg-[#123443] text-[#70e6ff]" : "border-[#344360] bg-[#10182c] text-slate-300 hover:border-[#70e6ff] hover:text-[#70e6ff]");
 
-  return <article className="relative flex h-full flex-col rounded-2xl border border-[#344360] bg-[#10182c] p-5 shadow-[4px_4px_0_#050914] transition-transform hover:-translate-y-0.5 hover:border-[#70e6ff]">
+  return <article className="course-depth-card relative flex h-full flex-col rounded-2xl border border-[#344360] bg-[#10182c] p-5 shadow-[4px_4px_0_#050914] transition-transform hover:-translate-y-0.5 hover:border-[#70e6ff]">
     <Link href={courseHref(course.id)} className="group block flex-1">
       <div className="flex items-start justify-between"><span className={"flex size-11 items-center justify-center rounded-xl text-sm font-bold " + style.tile}>{style.mark}</span>{!showSave && <Icon name="arrow" size={16} className="text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-[#70e6ff]" />}</div>
       <p className="mt-5 text-xs font-bold uppercase tracking-[0.14em] text-[#a99aff]">{course.category}</p>
