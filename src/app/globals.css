@@ -68,8 +68,8 @@ button, a { transition: background-color 150ms ease, border-color 150ms ease, co
 .site-content :is(section, article, form)[class*="border"] { border-color: var(--line); border-radius: 18px; box-shadow: var(--card-shadow); }
 .site-content :is(section, article, form)[class*="shadow-["] { box-shadow: var(--card-shadow); }
 .admin-breadcrumb { color: var(--muted); }
-.admin-section-nav { box-shadow: var(--card-shadow); }
-.admin-subnav-link { display: block; flex: none; border: 1px solid transparent; border-radius: 10px; padding: 11px 12px; color: #b8c6d9; font-size: .9rem; font-weight: 600; text-decoration: none; }
+.admin-section-nav { scrollbar-width: thin; }
+.admin-subnav-link { display: inline-flex; min-height: 40px; flex: none; align-items: center; border: 1px solid transparent; border-radius: 10px; padding: 0 13px; color: #b8c6d9; font-size: .88rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .admin-subnav-link:hover { background: rgba(255, 255, 255, .045); color: var(--ink); }
 .admin-subnav-link[aria-current="page"] { border-color: rgba(113, 223, 219, .22); background: rgba(113, 223, 219, .09); color: var(--cyan); }
 .site-content .max-w-4xl { width: 100%; max-width: 1100px; }

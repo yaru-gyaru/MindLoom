@@ -6,7 +6,8 @@ type UserRecord = {
   role: "user" | "admin"; is_banned: boolean; banned_at: string | null; banned_by: string | null; created_at: string; updated_at: string;
 };
 type ProgressRecord = {
-  user_id: string; assignment_id: string; answer: string; completed_at: string | null; updated_at: string;
+  id: string; user_id: string; assignment_id: string; course_id: string; topic_number: number | null;
+  answer: string; completed_at: string | null; updated_at: string;
 };
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 type CourseContentRecord = { id: string; content: Json; updated_by: string | null; created_at: string; updated_at: string };

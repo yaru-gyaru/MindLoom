@@ -67,7 +67,7 @@ export function HomeContentGrid({ children }: { children: React.ReactNode }) {
 }
 
 function AccountMenu({ user, onLogout }: { user: AuthUser | null; onLogout: () => void }) {
-  return <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_18px_45px_rgba(26,31,68,0.18)]">{user ? <><p className="px-2 py-2 text-sm font-semibold text-slate-800">{user.displayName}</p><p className="px-2 pb-3 text-xs text-slate-500">{user.email}</p><Link href="/profile" className="block rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-50">Профиль</Link><button type="button" onClick={onLogout} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">Выйти</button></> : <><p className="px-2 py-2 text-sm text-slate-600">Вы не вошли в аккаунт</p><Link href="/login" className="block rounded-lg px-2 py-2 text-sm font-semibold text-[#5147d7] hover:bg-slate-50">Войти</Link><Link href="/register" className="block rounded-lg px-2 py-2 text-sm font-semibold text-[#5147d7] hover:bg-slate-50">Регистрация</Link></>}</div>;
+  return <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_18px_45px_rgba(26,31,68,0.18)]">{user ? <><p className="px-2 py-2 text-sm font-semibold text-slate-800">{user.displayName}</p><p className="px-2 pb-3 text-xs text-slate-500">{user.email}</p><Link href="/profile" className="block rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-50">Профиль</Link>{user.role === "admin" && <a href="/admin" className="block rounded-lg px-2 py-2 text-sm font-semibold text-[#5147d7] hover:bg-slate-50">Админ-панель</a>}<button type="button" onClick={onLogout} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">Выйти</button></> : <><p className="px-2 py-2 text-sm text-slate-600">Вы не вошли в аккаунт</p><Link href="/login" className="block rounded-lg px-2 py-2 text-sm font-semibold text-[#5147d7] hover:bg-slate-50">Войти</Link><Link href="/register" className="block rounded-lg px-2 py-2 text-sm font-semibold text-[#5147d7] hover:bg-slate-50">Регистрация</Link></>}</div>;
 }
 
 export function AppShell({ active, children }: { active: Section; children: React.ReactNode }) {
@@ -107,7 +107,9 @@ export function AppShell({ active, children }: { active: Section; children: Reac
           <span className="site-brand-word">mind<span>loom</span></span>
         </Link>
         <nav aria-label="Основная навигация" className="site-main-nav">
-          {visibleNav.map((item) => <Link key={item.id} href={item.href} aria-current={active === item.id ? "page" : undefined} className="site-nav-link">
+          {visibleNav.map((item) => item.id === "admin" ? <a key={item.id} href={item.href} aria-current={active === item.id ? "page" : undefined} className="site-nav-link">
+            <Icon name={item.icon} size={17} /><span>{item.label}</span>
+          </a> : <Link key={item.id} href={item.href} aria-current={active === item.id ? "page" : undefined} className="site-nav-link">
             <Icon name={item.icon} size={17} /><span>{item.label}</span>
           </Link>)}
         </nav>

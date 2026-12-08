@@ -26,7 +26,7 @@ export function LearningHistory() {
     return () => { cancelled = true; };
   }, []);
 
-  return <section className="mt-6 rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#edf4ff] sm:p-8">
+  return <section className="w-full rounded-2xl border border-[#344360] bg-[#10182c] p-6 text-[#edf4ff] sm:p-8">
     <h2 className="text-xl font-bold">История обучения</h2>
     <p className="mt-1 text-sm text-[#a7b7d0]">Последние сохранённые действия в аккаунте.</p>
     {status === "loading" ? <p className="mt-5 text-sm text-[#a7b7d0]">Загружаем историю…</p>

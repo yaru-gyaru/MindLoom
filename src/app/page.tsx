@@ -2,7 +2,6 @@ import Link from "next/link";
 import { AppShell, HomeContentGrid } from "@/components/app-shell";
 import { Icon } from "@/components/icons";
 import { CompletedCourseReview, HomeCourseCards, HomeProgressOverview } from "@/components/home-course-cards";
-import { HomeSiteCards } from "@/components/home-site-cards";
 
 export default function Home() {
   return <AppShell active="home">
@@ -22,7 +21,6 @@ export default function Home() {
         <section id="my-roadmaps"><div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold tracking-[-0.02em]">Продолжить обучение</h2><p className="mt-1 text-sm text-slate-500">Начатые и сохранённые курсы</p></div><Link href="/catalog" className="flex items-center gap-1 text-sm font-semibold text-[#695ff0]">Все курсы <Icon name="chevron" size={15} /></Link></div>
           <HomeCourseCards />
         </section>
-        <HomeSiteCards />
         <CompletedCourseReview />
       </div>
       <HomeProgressOverview />

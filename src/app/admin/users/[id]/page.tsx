@@ -14,7 +14,7 @@ export default async function AdminUserProfilePage({ params }: { params: Promise
   const db = getSupabase();
   const [{ data: account, error: accountError }, { data: progress, error: progressError }] = await Promise.all([
     db.from("users").select("id, display_name, surname, email, role, is_banned, created_at, bio, city, website, birth_date, learning_goals").eq("id", id).maybeSingle(),
-    db.from("user_progress").select("answer, completed_at").eq("user_id", id).limit(10000),
+    db.from("user_progress").select("assignment_id, answer, completed_at, updated_at").eq("user_id", id).order("updated_at", { ascending: false }).limit(10000),
   ]);
   if (accountError || progressError) throw new Error(`Не удалось загрузить профиль: ${(accountError ?? progressError)?.message}`);
   if (!account) notFound();
@@ -22,6 +22,7 @@ export default async function AdminUserProfilePage({ params }: { params: Promise
   const answers = (progress ?? []).filter((row) => row.answer?.trim());
   const completed = answers.filter((row) => row.completed_at).length;
   const joined = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long" }).format(new Date(account.created_at));
+  const dateTime = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" });
   const fullName = `${account.display_name}${account.surname ? ` ${account.surname}` : ""}`;
   const details = [
     ["Электронная почта", account.email],
@@ -46,5 +47,12 @@ export default async function AdminUserProfilePage({ params }: { params: Promise
       </section>
       <AdminUserControls userId={account.id} initialState={{ role: account.role, is_banned: account.is_banned }} />
     </div>
+    <section className="mt-5 overflow-hidden rounded-2xl border border-[#344360] bg-[#10182c] shadow-[4px_4px_0_#030611]">
+      <div className="border-b border-[#344360] p-5"><h2 className="text-xl font-semibold text-[#edf4ff]">Ответы на практические задания · {answers.length}</h2></div>
+      {answers.length ? <div className="divide-y divide-[#263550]">{answers.map((item) => <article key={item.assignment_id} className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-[#edf4ff]">Задание {item.assignment_id}</h3><span className="text-xs text-[#a7b7d0]">{item.completed_at ? `Завершено ${dateTime.format(new Date(item.completed_at))}` : `Черновик · ${dateTime.format(new Date(item.updated_at))}`}</span></div>
+        <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[#344360] bg-[#0b1425] p-3 font-mono text-xs leading-5 text-[#dbe5f5]">{item.answer}</pre>
+      </article>)}</div> : <p className="p-5 text-sm text-[#a7b7d0]">Сохранённых ответов пока нет.</p>}
+    </section>
   </AdminLayout>;
 }

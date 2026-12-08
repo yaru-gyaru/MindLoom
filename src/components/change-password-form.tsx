@@ -44,7 +44,7 @@ export function ChangePasswordForm() {
     }
   }
 
-  return <section className="mt-6 w-full rounded-2xl border border-[#344360] bg-[#10182c] p-5 shadow-[4px_4px_0_#030611] sm:p-8">
+  return <section className="w-full rounded-2xl border border-[#344360] bg-[#10182c] p-5 shadow-[4px_4px_0_#030611] sm:p-8">
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div><h2 className="text-xl font-semibold text-[#edf4ff]">Смена пароля</h2><p className="mt-1 text-sm text-[#a7b7d0]">Форма откроется на всю ширину страницы только по вашему запросу.</p></div>
       <button type="button" aria-expanded={expanded} onClick={() => { setExpanded((value) => !value); setError(""); }} className="rounded-xl border border-[#8e79d2] bg-[#6651ac] px-6 py-3 font-bold text-white shadow-[0_4px_0_#382d62] transition hover:bg-[#7863c2]">{expanded ? "Свернуть" : "Сменить пароль"}</button>

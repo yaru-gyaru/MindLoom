@@ -66,7 +66,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: EditableProfil
   const initials = `${profile.display_name.trim().charAt(0)}${profile.surname.trim().charAt(0)}`.toUpperCase();
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="w-full">
       <header className="flex flex-wrap items-center gap-4">
         <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-[#5e5990] bg-[#252a52] text-xl font-bold text-[#b8b3ff] shadow-[4px_4px_0_#030611]">{initials || "М"}</div>
         <div className="min-w-0 flex-1">

@@ -4,22 +4,10 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { defaultCourses, type CourseConfig } from "@/lib/roadmap-courses";
 
 export type CourseEntry = CourseConfig & { id: string; isCustom: boolean; updatedAt?: number };
-export type SiteSection = { title: string; body: string };
-export type SiteEntry = {
-  id: string;
-  title: string;
-  subtitle: string;
-  accent: string;
-  sections: SiteSection[];
-  createdAt: number;
-  updatedAt: number;
-};
-
 type SavedCourse = { id: string; config: CourseConfig; createdAt: number; updatedAt: number };
 type RemoteCourse = { id: string; content: CourseConfig; updated_at: string };
 const coursesKey = "mindloom-local-courses-v1";
 const savedCoursesKey = "mindloom-saved-courses-v2";
-const sitesKey = "mindloom-local-sites-v1";
 const changeEvent = "mindloom-content-change";
 let courseSyncAt = 0;
 let courseSyncPromise: Promise<void> | null = null;
@@ -130,15 +118,4 @@ export function saveCourse(id: string, config: CourseConfig) {
 
 export function courseHref(id: string) {
   return id === "system" ? "/roadmap" : `/roadmap/${encodeURIComponent(id)}`;
-}
-
-export function useSiteCatalog(): SiteEntry[] {
-  const raw = useSyncExternalStore(subscribe, () => readRaw(sitesKey), () => "[]");
-  return useMemo(() => parseList<SiteEntry>(raw).filter((site) => site && typeof site.id === "string" && Array.isArray(site.sections)).sort((a, b) => b.createdAt - a.createdAt), [raw]);
-}
-
-export function saveSite(site: SiteEntry) {
-  const saved = parseList<SiteEntry>(readRaw(sitesKey));
-  window.localStorage.setItem(sitesKey, JSON.stringify([site, ...saved.filter((item) => item.id !== site.id)]));
-  window.dispatchEvent(new Event(changeEvent));
 }

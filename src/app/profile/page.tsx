@@ -19,7 +19,7 @@ async function ProfileContent() {
     .eq("id", user.id).maybeSingle();
   if (error) throw error;
   if (!profile) return <section className="rounded-2xl border border-[#344360] bg-[#10182c] p-8 text-[#a7b7d0]">Не удалось найти профиль аккаунта.</section>;
-  return <><ProfileForm initialProfile={profile} /><ChangePasswordForm /><LearningHistory /></>;
+  return <div className="mx-auto w-full max-w-4xl space-y-6"><ProfileForm initialProfile={profile} /><ChangePasswordForm /><LearningHistory /></div>;
 }
 
 export default function ProfilePage() {

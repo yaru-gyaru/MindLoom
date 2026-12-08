@@ -31,16 +31,60 @@ alter table public.users add column if not exists banned_at timestamptz;
 alter table public.users add column if not exists banned_by uuid references public.users(id) on delete set null;
 
 create table if not exists public.user_progress (
+  id uuid not null default gen_random_uuid(),
   user_id uuid not null references public.users(id) on delete cascade,
   assignment_id text not null,
+  course_id text generated always as (split_part(assignment_id, ':', 1)) stored,
+  topic_number integer generated always as (
+    case when split_part(assignment_id, ':', 2) ~ '^[0-9]{1,4}$'
+      then split_part(assignment_id, ':', 2)::integer else null end
+  ) stored,
   answer text not null default '',
   completed_at timestamptz,
   updated_at timestamptz not null default now(),
-  primary key (user_id, assignment_id)
+  primary key (id),
+  unique (user_id, assignment_id)
 );
+
+-- Keep existing installations compatible with the expanded progress records.
+alter table public.user_progress add column if not exists id uuid default gen_random_uuid();
+update public.user_progress set id = gen_random_uuid() where id is null;
+alter table public.user_progress alter column id set default gen_random_uuid();
+alter table public.user_progress alter column id set not null;
+alter table public.user_progress add column if not exists course_id text
+  generated always as (split_part(assignment_id, ':', 1)) stored;
+alter table public.user_progress add column if not exists topic_number integer
+  generated always as (
+    case when split_part(assignment_id, ':', 2) ~ '^[0-9]{1,4}$'
+      then split_part(assignment_id, ':', 2)::integer else null end
+  ) stored;
+do $$
+declare primary_key_name text;
+begin
+  select conname into primary_key_name
+  from pg_constraint
+  where conrelid = 'public.user_progress'::regclass and contype = 'p';
+  if primary_key_name is not null then
+    execute format('alter table public.user_progress drop constraint %I', primary_key_name);
+  end if;
+  alter table public.user_progress add constraint user_progress_pkey primary key (id);
+end $$;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.user_progress'::regclass and contype = 'u'
+      and pg_get_constraintdef(oid) = 'UNIQUE (user_id, assignment_id)'
+  ) then
+    alter table public.user_progress
+      add constraint user_progress_user_assignment_key unique (user_id, assignment_id);
+  end if;
+end $$;
 
 create index if not exists user_progress_user_updated_idx
   on public.user_progress(user_id, updated_at desc);
+create index if not exists user_progress_course_topic_idx
+  on public.user_progress(course_id, topic_number);
 
 -- Admin analytics are views over the live account and learning records.
 create or replace view public.admin_learning_overview as
@@ -63,20 +107,19 @@ from weeks left join public.users users
 group by weeks.week_start order by weeks.week_start;
 
 create or replace view public.admin_course_activity as
-select split_part(assignment_id, ':', 1) as course_id,
+select course_id,
   count(distinct user_id) filter (where btrim(answer) <> '')::integer as learners,
   count(*) filter (where btrim(answer) <> '')::integer as saved_answers,
   count(*) filter (where btrim(answer) <> '' and completed_at is not null)::integer as completed_answers
-from public.user_progress group by split_part(assignment_id, ':', 1);
+from public.user_progress group by course_id;
 
 create or replace view public.admin_topic_activity as
-select split_part(assignment_id, ':', 1) as course_id,
-  nullif(split_part(assignment_id, ':', 2), '')::integer as topic_number,
+select course_id, topic_number,
   count(distinct user_id) filter (where btrim(answer) <> '')::integer as learners,
   count(*) filter (where btrim(answer) <> '')::integer as saved_answers,
   count(*) filter (where btrim(answer) <> '' and completed_at is not null)::integer as completed_answers
 from public.user_progress
-group by split_part(assignment_id, ':', 1), nullif(split_part(assignment_id, ':', 2), '')::integer;
+group by course_id, topic_number;
 
 create table if not exists public.password_reset_tokens (
   token_hash text primary key,

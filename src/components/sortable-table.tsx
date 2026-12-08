@@ -10,7 +10,7 @@ export type SortableColumn = {
   key: string;
   label: string;
   sortKey?: string;
-  style?: "strong" | "muted" | "role";
+  style?: "strong" | "muted" | "role" | "answer";
   filter?: boolean;
   dateFilter?: boolean;
 };
@@ -159,6 +159,15 @@ export function SortableTable({ rows, columns, rowKey, minWidth = "min-w-full" }
             const isAdmin = row.role_code === "admin";
             const banned = row.is_banned === "true";
             return <td key={column.key} className="h-12 overflow-hidden px-4 py-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${isAdmin ? "bg-[#332c50] text-[#c8baff]" : "bg-[#183443] text-[#8fe7f5]"}`}>{String(value ?? "—")}</span>{banned && <span className="ml-1.5 rounded-full bg-rose-950/60 px-2 py-1 text-[10px] font-semibold text-rose-200">Бан</span>}</td>;
+          }
+          if (column.style === "answer") {
+            const answer = String(value ?? "");
+            return <td key={column.key} className="min-w-72 px-4 py-3 text-[#dbe5f5]">
+              {answer.trim() ? <details className="group max-w-xl">
+                <summary className="cursor-pointer list-none font-semibold text-[#70e6ff] marker:hidden hover:text-white">Показать ответ <span aria-hidden="true" className="ml-1 text-xs text-[#8091aa] group-open:hidden">＋</span><span aria-hidden="true" className="ml-1 hidden text-xs text-[#8091aa] group-open:inline">−</span></summary>
+                <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[#344360] bg-[#0b1425] p-3 font-mono text-xs leading-5 text-[#dbe5f5]">{answer}</pre>
+              </details> : <span className="text-[#8091aa]">Пустой ответ</span>}
+            </td>;
           }
           const textStyle = column.style === "strong" ? "font-semibold text-[#edf4ff]" : column.style === "muted" ? "text-[#a7b7d0]" : "text-[#edf4ff]";
           const isId = column.key === rowKey || column.key.endsWith("_id");

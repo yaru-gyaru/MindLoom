@@ -10,7 +10,7 @@ export default async function AdminUsersPage() {
   await ensureSchema();
   const db = getSupabase();
   const [{ data: accounts, error: usersError }, { data: progress, error: progressError }] = await Promise.all([
-    db.from("users").select("id, display_name, surname, email, role, is_banned, created_at").order("created_at", { ascending: false }).limit(5000),
+    db.from("users").select("id, display_name, surname, email, role, is_banned, city, birth_date, learning_goals, created_at, updated_at").order("created_at", { ascending: false }).limit(5000),
     db.from("user_progress").select("user_id, answer, completed_at").limit(10000),
   ]);
   if (usersError || progressError) throw new Error(`Не удалось загрузить пользователей: ${(usersError ?? progressError)?.message}`);
@@ -27,11 +27,16 @@ export default async function AdminUsersPage() {
     profile_href: account.id === currentUser.id ? "/profile" : `/admin/users/${account.id}`,
     name: `${account.display_name}${account.surname ? ` ${account.surname}` : ""}`,
     email: account.email,
+    city: account.city || "—",
+    birth_date: account.birth_date || "—",
+    learning_goals: account.learning_goals || "—",
     role: account.role === "admin" ? "Администратор" : "Пользователь",
     role_code: account.role,
     is_banned: String(account.is_banned),
     registration: dateTime.format(new Date(account.created_at)),
     registration_sort: account.created_at,
+    updated: dateTime.format(new Date(account.updated_at)),
+    updated_sort: account.updated_at,
     answers: stats.get(account.id)?.answers ?? 0,
     completed: stats.get(account.id)?.completed ?? 0,
   }));
@@ -39,8 +44,12 @@ export default async function AdminUsersPage() {
     { key: "id", label: "ID", style: "muted" },
     { key: "name", label: "Имя", style: "strong" },
     { key: "email", label: "Почта", style: "muted" },
+    { key: "city", label: "Город", style: "muted", filter: true },
+    { key: "birth_date", label: "Дата рождения", style: "muted" },
+    { key: "learning_goals", label: "Цели обучения", style: "muted" },
     { key: "role", label: "Роль", style: "role", filter: true },
     { key: "registration", sortKey: "registration_sort", label: "Регистрация", style: "muted", dateFilter: true },
+    { key: "updated", sortKey: "updated_sort", label: "Обновлён", style: "muted", dateFilter: true },
     { key: "answers", label: "Ответы" },
     { key: "completed", label: "Завершено" },
   ];
