@@ -37,7 +37,7 @@ function trackForCourse(id?: string) {
   return "general";
 }
 
-function CourseForm({ existing }: { existing?: CourseEntry }) {
+function CourseForm({ existing, topicIndex }: { existing?: CourseEntry; topicIndex?: number }) {
   const router = useRouter();
   const [title, setTitle] = useState(existing?.title ?? "");
   const [category, setCategory] = useState(existing?.category ?? "");
@@ -49,18 +49,32 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
     return { ...topic, ...material, lectureBlocks: blocksForTopic(topic, material.lecture) };
   }) ?? [{ title: "", summary: "", minutes: 25, lecture: "", practice: "", lectureBlocks: [{ type: "text", text: "" }] }]);
   const [newCodeLanguage, setNewCodeLanguage] = useState(() => preferredCodeLanguage(existing?.topics));
-  const [expandedTopicIndex, setExpandedTopicIndex] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [topicToReveal, setTopicToReveal] = useState<number | null>(null);
   const topicRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const draftKey = existing?.id ? `mindloom-course-editor-draft:${existing.id}` : null;
 
   useEffect(() => {
     if (topicToReveal === null) return;
     topicRefs.current[topicToReveal]?.scrollIntoView({ behavior: "smooth", block: "start" });
     setTopicToReveal(null);
   }, [topicToReveal, topics.length]);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      const raw = window.sessionStorage.getItem(draftKey);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as Record<string, unknown>;
+      if (typeof draft.title === "string") setTitle(draft.title);
+      if (typeof draft.category === "string") setCategory(draft.category);
+      if (typeof draft.description === "string") setDescription(draft.description);
+      if (typeof draft.tags === "string") setTags(draft.tags);
+      if (Array.isArray(draft.topics)) setTopics(draft.topics as CourseTopic[]);
+    } catch { /* Ignore an incomplete browser draft and keep the saved course. */ }
+  }, [draftKey]);
 
   function updateTopic(index: number, patch: Partial<CourseTopic>) {
     setTopics((current) => current.map((topic, topicIndex) => topicIndex === index ? { ...topic, ...patch } : topic));
@@ -100,7 +114,6 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
 
   function deleteTopic(index: number) {
     setTopics((current) => current.filter((_, topicIndex) => topicIndex !== index));
-    setExpandedTopicIndex((current) => current === null ? null : current === index ? Math.max(0, Math.min(index, topics.length - 2)) : current > index ? current - 1 : current);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -133,8 +146,9 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Не удалось сохранить курс в общей базе.");
       saveCourse(id, config);
+      if (draftKey) window.sessionStorage.removeItem(draftKey);
       setError("");
-      setSavedMessage("Курс сохранён в Supabase и будет виден всем пользователям.");
+      setSavedMessage(topicIndex === undefined ? "Курс сохранён в Supabase и будет виден всем пользователям." : "Тема сохранена в Supabase.");
       if (!existing) router.replace(`/admin/courses/${encodeURIComponent(id)}/edit`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Не удалось сохранить курс в общей базе.");
@@ -146,7 +160,6 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
   function addTopic() {
     const newIndex = topics.length;
     setTopics((current) => [...current, { title: "", summary: "", minutes: 25, lecture: "", practice: "", lectureBlocks: [{ type: "text", text: "" }] }]);
-    setExpandedTopicIndex(newIndex);
     setTopicToReveal(newIndex);
     setSavedMessage("");
   }
@@ -155,7 +168,7 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
   const topicFieldClass = "mt-1 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal leading-6 outline-none focus:border-[#7166f6]";
 
   return <form onSubmit={submit} className="space-y-6">
-    <section className="rounded-[22px] border border-slate-200 bg-white p-5 sm:p-7">
+    {topicIndex === undefined && <section className="rounded-[22px] border border-slate-200 bg-white p-5 sm:p-7">
       <h2 className="text-lg font-bold">Информация о курсе</h2>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold text-slate-700">Название<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Например, Frontend Development" className={fieldClass} /></label>
@@ -163,14 +176,21 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
       </div>
       <label className="mt-4 block text-sm font-semibold text-slate-700">Описание<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} placeholder="О чём этот курс и чему он учит" className={fieldClass} /></label>
       <label className="mt-4 block text-sm font-semibold text-slate-700">Метки через запятую<input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="API, базы данных, практика" className={fieldClass} /></label>
-    </section>
+    </section>}
 
-    <section className="rounded-[22px] border border-slate-200 bg-white p-5 sm:p-7">
-      <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Темы курса</h2><p className="mt-1 text-sm text-slate-500">Сворачивай темы для удобной навигации и редактируй их по одной.</p></div><button type="button" onClick={addTopic} aria-label="Добавить тему" title="Добавить тему" className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#4d5d7c] bg-[#10182c] text-2xl font-medium leading-none text-[#70e6ff] shadow-[3px_3px_0_#030611] transition hover:bg-[#17223b]">+</button></div>
+    {topicIndex === undefined && <section className="rounded-[22px] border border-slate-200 bg-white p-5 sm:p-7">
+      <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Темы курса</h2><p className="mt-1 text-sm text-slate-500">Нажмите на тему, чтобы открыть её редактор на отдельной странице.</p></div><button type="button" onClick={addTopic} aria-label="Добавить тему" title="Добавить тему" className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#4d5d7c] bg-[#10182c] text-2xl font-medium leading-none text-[#70e6ff] shadow-[3px_3px_0_#030611] transition hover:bg-[#17223b]">+</button></div>
       <div className="mt-5 space-y-4">
         {topics.map((topic, index) => <div key={index} ref={(element) => { topicRefs.current[index] = element; }} className="scroll-mt-24 rounded-2xl border border-[#354765] bg-[#10182c] p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><button type="button" aria-expanded={expandedTopicIndex === index} aria-label={expandedTopicIndex === index ? "Свернуть тему" : "Развернуть тему"} onClick={() => setExpandedTopicIndex((current) => current === index ? null : index)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-[#17223b]"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#40516f] bg-[#17223b] text-[#70e6ff]"><Icon name="chevron" size={19} className={expandedTopicIndex === index ? "rotate-90" : ""} /></span><span className="min-w-0"><span className="block text-xs font-bold text-[#70e6ff]">Тема {String(index + 1).padStart(2, "0")}</span><span className="block truncate font-semibold text-[#e5eaff]">{topic.title || "Новая тема"}</span>{expandedTopicIndex !== index && topic.summary && <span className="mt-1 block truncate text-xs font-normal text-[#9aabc3]">{topic.summary}</span>}</span></button><button type="button" onClick={() => deleteTopic(index)} disabled={topics.length === 1} className="rounded-lg border border-[#754454] px-3 py-2 text-sm font-semibold text-[#ff9ba8] hover:bg-[#2c1b2b] disabled:opacity-35">Удалить</button></div>
-          {expandedTopicIndex === index && <>
+          <div className="flex flex-wrap items-center justify-between gap-2">{existing?.id ? <Link href={`/admin/courses/${encodeURIComponent(existing.id)}/edit/topics/${index}`} onClick={() => { if (draftKey) { try { window.sessionStorage.setItem(draftKey, JSON.stringify({ title, category, description, tags, topics })); } catch { /* The editor can still proceed if the browser draft quota is full. */ } } }} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-[#17223b]"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#40516f] bg-[#17223b] text-[#70e6ff]"><Icon name="arrow" size={17} /></span><span className="min-w-0"><span className="block text-xs font-bold text-[#70e6ff]">Тема {String(index + 1).padStart(2, "0")}</span><span className="block truncate font-semibold text-[#e5eaff]">{topic.title || "Новая тема"}</span>{topic.summary && <span className="mt-1 block truncate text-xs font-normal text-[#9aabc3]">{topic.summary}</span>}</span></Link> : <div title="Сначала сохраните курс" className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 opacity-60"><span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#40516f] bg-[#17223b] text-[#70e6ff]"><Icon name="arrow" size={17} /></span><span className="min-w-0"><span className="block text-xs font-bold text-[#70e6ff]">Тема {String(index + 1).padStart(2, "0")}</span><span className="block truncate font-semibold text-[#e5eaff]">{topic.title || "Новая тема"}</span><span className="block text-xs text-[#9aabc3]">Сначала сохраните курс</span></span></div>}<button type="button" onClick={() => deleteTopic(index)} disabled={topics.length === 1} className="rounded-lg border border-[#754454] px-3 py-2 text-sm font-semibold text-[#ff9ba8] hover:bg-[#2c1b2b] disabled:opacity-35">Удалить</button></div>
+          </div>)}
+      </div>
+    </section>}
+
+    {topicIndex !== undefined && <section className="rounded-[22px] border border-slate-200 bg-white p-5 sm:p-7">
+      {topics[topicIndex] ? <div className="rounded-2xl border border-[#354765] bg-[#10182c] p-4 sm:p-5">
+          <div className="mb-4"><p className="text-xs font-bold text-[#70e6ff]">Тема {String(topicIndex + 1).padStart(2, "0")}</p><h2 className="mt-1 text-xl font-bold text-[#edf4ff]">{topics[topicIndex].title || "Новая тема"}</h2></div>
+          {(() => { const topic = topics[topicIndex]; const index = topicIndex; return <>
           <label className="mt-3 block text-xs font-semibold text-slate-600">Название<input value={topic.title} onChange={(event) => updateTopic(index, { title: event.target.value })} placeholder="Название темы" className={topicFieldClass} /></label>
           <label className="mt-3 block text-xs font-semibold text-slate-600">Краткое описание<textarea value={topic.summary} onChange={(event) => updateTopic(index, { summary: event.target.value })} rows={2} placeholder="Что узнает пользователь" className={topicFieldClass} /></label>
           <div className="mt-4 space-y-3 rounded-xl border border-slate-200 p-4">
@@ -189,19 +209,19 @@ function CourseForm({ existing }: { existing?: CourseEntry }) {
             {topic.lectureImage && <img src={topic.lectureImage} alt={topic.lectureImageAlt || "Предпросмотр изображения лекции"} className="mt-3 max-h-52 rounded-lg border border-slate-200 object-contain" />}
           </div>
           <label className="mt-3 block text-xs font-semibold text-slate-600">Практическое задание<textarea value={topic.practice ?? ""} onChange={(event) => updateTopic(index, { practice: event.target.value })} rows={4} placeholder="Задание для самостоятельной работы" className={topicFieldClass} /></label>
-          </>}
-        </div>)}
-      </div>
-    </section>
+          </>; })()}
+      </div> : <p className="text-sm text-rose-700">Тема не найдена.</p>}
+    </section>}
 
     {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}{savedMessage && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{savedMessage}</p>}
-    <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">Правки содержания и кода сохраняются в общей базе и видны всем ученикам.</p><div className="flex gap-2"><Link href="/admin" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Отмена</Link><button type="submit" disabled={saving} className="rounded-xl bg-[#7166f6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6257e6] disabled:cursor-wait disabled:opacity-60">{saving ? "Сохраняем…" : "Сохранить курс"}</button></div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">Правки содержания и кода сохраняются в общей базе и видны всем ученикам.</p><div className="flex gap-2"><Link href={topicIndex === undefined ? "/admin/courses" : `/admin/courses/${encodeURIComponent(existing?.id ?? "")}/edit`} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">{topicIndex === undefined ? "К курсам" : "К редактору курса"}</Link><button type="submit" disabled={saving} className="rounded-xl bg-[#7166f6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6257e6] disabled:cursor-wait disabled:opacity-60">{saving ? "Сохраняем…" : topicIndex === undefined ? "Сохранить курс" : "Сохранить тему"}</button></div></div>
   </form>;
 }
 
-export function CourseEditor({ courseId }: { courseId?: string }) {
+export function CourseEditor({ courseId, topicIndex }: { courseId?: string; topicIndex?: number }) {
   const catalog = useCourseCatalog();
   const ready = useClientReady();
   const existing = courseId ? catalog.find((course) => course.id === courseId) : undefined;
-  return <AppShell active="admin"><div className="mb-6"><Link href="/admin" className="text-sm font-semibold text-[#7166f6]">← К курсам</Link><h1 className="mt-3 text-3xl font-bold">{courseId ? "Редактировать курс" : "Создать курс"}</h1><p className="mt-2 text-sm text-slate-500">Изменяйте текст лекций и практику, добавляйте запускаемые примеры Java.</p></div>{courseId && !existing ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{ready ? "Курс не найден." : "Загрузка курса…"}</div> : <CourseForm key={(existing?.id ?? "new") + "-" + (existing?.updatedAt ?? 0)} existing={existing} />}</AppShell>;
+  const topicExists = topicIndex === undefined || Boolean(existing?.topics[topicIndex]);
+  return <AppShell active="admin"><div className="mb-6"><Link href={topicIndex === undefined ? "/admin/courses" : `/admin/courses/${encodeURIComponent(courseId ?? "")}/edit`} className="text-sm font-semibold text-[#7166f6]">{topicIndex === undefined ? "← К курсам" : "← К редактору курса"}</Link><h1 className="mt-3 text-3xl font-bold">{topicIndex === undefined ? (courseId ? "Редактировать курс" : "Создать курс") : `Редактировать тему ${topicIndex + 1}`}</h1><p className="mt-2 text-sm text-slate-500">{topicIndex === undefined ? "Изменяйте описание курса и выбирайте тему для отдельного редактирования." : existing?.title}</p></div>{courseId && !existing || !topicExists ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{ready ? "Курс или тема не найдены." : "Загрузка курса…"}</div> : <CourseForm key={(existing?.id ?? "new") + "-" + (existing?.updatedAt ?? 0) + "-" + topicIndex} existing={existing} topicIndex={topicIndex} />}</AppShell>;
 }

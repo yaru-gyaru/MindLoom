@@ -57,7 +57,14 @@ export function getSupabase() {
 }
 
 export function supabaseSetupHint(error: unknown) {
-  const message = error instanceof Error ? error.message : "";
+  const message = error instanceof Error
+    ? error.message
+    : error && typeof error === "object" && "message" in error && typeof error.message === "string"
+      ? error.message
+      : "";
+  if (/column\s+users\.(is_banned|banned_at|banned_by)\s+does not exist/i.test(message)) {
+    return "В базе Supabase не хватает полей блокировки аккаунтов. Выполните supabase/schema.sql в SQL Editor проекта Supabase, затем перезапустите сайт.";
+  }
   if (message.includes("SUPABASE_URL")) return "Укажите адрес проекта в SUPABASE_URL в файле .env.local и перезапустите сайт.";
   if (message.includes("server secret key")) return "Укажите серверный Supabase Secret key (sb_secret_...) или service_role из Settings → API Keys. Publishable/anon key не подходит.";
   if (message.includes("permission denied for table")) return "У ключа Supabase нет доступа к таблицам. Используйте серверный Secret/service_role key, а не anon key.";

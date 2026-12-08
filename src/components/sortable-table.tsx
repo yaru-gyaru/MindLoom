@@ -40,6 +40,16 @@ export function SortableTable({ rows, columns, rowKey, minWidth = "min-w-full" }
     setSort((current) => current.key === key ? { key, direction: current.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" });
   }
 
+  function SortArrow({ active, direction }: { active: boolean; direction: "asc" | "desc" }) {
+    return <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 shrink-0 text-[#70e6ff]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      {active ? (direction === "asc" ? <path d="M8 13V3m-4 4 4-4 4 4" /> : <path d="M8 3v10m-4-4 4 4 4-4" />) : <path d="M8 7V3m-3 3 3-3 3 3M8 9v4m-3-3 3 3 3-3" />}
+    </svg>;
+  }
+
+  function FilterIcon() {
+    return <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 3h11L9.5 7.5v4.2l-3 1V7.5L2.5 3Z" /></svg>;
+  }
+
   return <div className="w-full overflow-x-auto">
     <table className={`w-full table-fixed ${minWidth} text-left text-sm`}>
       <thead className="bg-[#17223b] text-xs uppercase tracking-wider text-[#a7b7d0]"><tr>
@@ -47,12 +57,12 @@ export function SortableTable({ rows, columns, rowKey, minWidth = "min-w-full" }
           const filterValues = [...new Set(rows.map((row) => String(row[column.key] ?? "")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
           const sortKey = column.sortKey ?? column.key;
           const activeSort = sort.key === sortKey;
-          return <th key={column.key} scope="col" className={`relative whitespace-nowrap px-4 py-3 font-semibold ${column.key === rowKey || column.key.endsWith("_id") ? "w-36" : ""}`}>
+          return <th key={column.key} scope="col" aria-sort={activeSort ? sort.direction === "asc" ? "ascending" : "descending" : "none"} className={`relative whitespace-nowrap px-4 py-3 font-semibold ${column.key === rowKey || column.key.endsWith("_id") ? "w-36" : ""}`}>
             <span className="inline-flex max-w-full items-center gap-1.5">
-              <button type="button" onClick={() => selectSort(column)} aria-label={`Сортировать по столбцу «${column.label}»`} className="truncate hover:text-[#70e6ff] focus-visible:outline-2 focus-visible:outline-[#70e6ff]">
-                {column.label}<span className="ml-1 text-[#70e6ff]">{activeSort ? (sort.direction === "asc" ? "↑" : "↓") : "↕"}</span>
+              <button type="button" onClick={() => selectSort(column)} aria-label={`Сортировать по столбцу «${column.label}»${activeSort ? sort.direction === "asc" ? ", по возрастанию" : ", по убыванию" : ", нажмите для сортировки"}`} title={`Сортировать по столбцу «${column.label}»`} className="inline-flex max-w-full items-center gap-1.5 truncate hover:text-[#70e6ff] focus-visible:outline-2 focus-visible:outline-[#70e6ff]">
+                <span className="truncate">{column.label}</span><SortArrow active={activeSort} direction={sort.direction} />
               </button>
-              {column.filter && filterValues.length > 0 && <button type="button" aria-label={`Фильтр: ${column.label}`} aria-expanded={filterColumn === column.key} onClick={() => setFilterColumn((current) => current === column.key ? null : column.key)} className={`rounded px-1 text-sm ${filters[column.key] ? "text-[#70e6ff]" : "text-[#8091aa] hover:text-white"}`}>▽</button>}
+              {column.filter && filterValues.length > 0 && <button type="button" aria-label={`Фильтр: ${column.label}`} title={`Фильтр: ${column.label}`} aria-expanded={filterColumn === column.key} onClick={() => setFilterColumn((current) => current === column.key ? null : column.key)} className={`rounded p-1 ${filters[column.key] ? "text-[#70e6ff]" : "text-[#8091aa] hover:text-white"}`}><FilterIcon /></button>}
             </span>
             {filterColumn === column.key && <div className="absolute left-2 top-full z-20 mt-1 min-w-48 rounded-lg border border-[#344360] bg-[#10182c] p-2 normal-case tracking-normal shadow-xl">
               <button type="button" onClick={() => { setFilters((current) => { const next = { ...current }; delete next[column.key]; return next; }); setFilterColumn(null); }} className="block w-full rounded px-2 py-1.5 text-left text-xs text-[#70e6ff] hover:bg-[#17223b]">Все значения</button>
