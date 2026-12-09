@@ -140,6 +140,20 @@ export function RoadmapView({ courseId }: { courseId: string }) {
     graph.scrollTop = direction === "horizontal" ? Math.max(0, (graph.scrollHeight - graph.clientHeight) / 2) : 0;
   }, [direction]);
 
+  function exportMermaid() {
+    const nodes = course.topics.map((topic, index) => `    topic_${index + 1}["${topic.title.replaceAll("\\", "\\\\").replaceAll('"', "#quot;").replaceAll("\n", " ")}"]`);
+    const links = edges.map(([from, to]) => `    topic_${from + 1} --> topic_${to + 1}`);
+    const content = [`graph TD`, ...nodes, ...links].join("\n") + "\n";
+    const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${courseId}-roadmap.mmd`;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function selectTopic(index: number) {
     setSelectedTopic(index);
     setSaved(false);
@@ -149,7 +163,7 @@ export function RoadmapView({ courseId }: { courseId: string }) {
   if (!entry) return <AppShell active="roadmap"><div className="rounded-2xl border border-slate-200 bg-[#10182c] p-8 text-center"><h1 className="text-xl font-bold">{ready ? "Курс не найден" : "Загрузка курса…"}</h1><p className="mt-2 text-sm text-slate-500">{ready ? "Проверьте список доступных курсов." : "Подготавливаем локальные данные."}</p><Link href="/" className="mt-5 inline-block text-sm font-semibold text-[#7166f6]">К списку курсов</Link></div></AppShell>;
 
   return <AppShell active="roadmap">
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-2 text-sm text-slate-500"><Link href="/" className="hover:text-[#7166f6]">Мои карты</Link><Icon name="chevron" size={13} /><span className="text-slate-600">{course.title}</span></div><h1 className="mt-3 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">{course.title}{courseId === "system" && " & Distributed Systems"}</h1><p className="mt-2 max-w-2xl text-base leading-7 text-slate-600">{course.description}</p></div><span className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[#10182c] px-4 py-2.5 text-sm font-semibold text-slate-600"><Icon name="download" size={16} /> Экспорт · скоро</span></div>
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-2 text-sm text-slate-500"><Link href="/" className="hover:text-[#7166f6]">Мои карты</Link><Icon name="chevron" size={13} /><span className="text-slate-600">{course.title}</span></div><h1 className="mt-3 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">{course.title}{courseId === "system" && " & Distributed Systems"}</h1><p className="mt-2 max-w-2xl text-base leading-7 text-slate-600">{course.description}</p></div><button type="button" onClick={exportMermaid} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[#10182c] px-4 py-2.5 text-sm font-semibold text-slate-600 hover:opacity-80"><Icon name="download" size={16} /> Скачать карту</button></div>
 
     <div className="mb-6 flex flex-wrap items-center gap-2 text-sm">
       <button type="button" onClick={() => { setCategoryOpen(!categoryOpen); setTopicsOpen(false); }} aria-expanded={categoryOpen} aria-controls="roadmap-category-panel" className={`rounded-full px-3 py-1.5 font-semibold transition-colors ${categoryOpen ? "bg-[#dedaff] text-[#5e52df]" : "bg-[#eeecff] text-[#7166f6] hover:bg-[#e4e0ff]"}`}>{course.category}</button>

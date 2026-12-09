@@ -80,7 +80,7 @@ export default async function AdminStatisticsPage({ params, searchParams }: {
   }
 
   return <AdminLayout active="/admin"><header className="mb-6">
-    <Link href={topicNumber === null ? "/admin" : `/admin/statistics/${encodeURIComponent(courseId)}`} className="text-sm font-semibold text-[#70e6ff] hover:text-white">← {topicNumber === null ? "К обзору" : "К статистике курса"}</Link>
+    <a href={topicNumber === null ? "/admin" : `/admin/statistics/${encodeURIComponent(courseId)}`} className="text-sm font-semibold text-[#70e6ff] hover:text-white">← {topicNumber === null ? "К обзору" : "К статистике курса"}</a>
     <p className="mt-5 text-sm font-semibold uppercase tracking-[0.16em] text-[#a99aff]">{topicNumber === null ? "Статистика курса" : "Статистика темы"}</p>
     <h1 className="mt-2 break-words text-4xl font-bold text-[#edf4ff]">{topicTitle ?? courseTitle}</h1>
     <p className="mt-2 text-[#a7b7d0]">{topicNumber === null ? `ID курса: ${courseId}` : `${courseTitle} · тема ${topicNumber}`}</p>
